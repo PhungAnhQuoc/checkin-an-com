@@ -1,139 +1,225 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="vi">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f7f3ed" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Ăn Cơm" />
   <link rel="manifest" href="manifest.json" />
-  <title>Check-in Ăn Cơm</title>
+  <title>Nhật Ký Ăn Cơm</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    :root {
+      --bg: #f7f3ed;
+      --card: #ffffff;
+      --ink: #1f1d1a;
+      --muted: #6f6a62;
+      --line: #e7e0d6;
+      --accent: #d95d39;
+      --accent-soft: #fff0ea;
+      --ok: #1f7a52;
+      --ok-soft: #e7f6ee;
+    }
+    * { box-sizing: border-box; }
     body {
-      background: #fff8f1;
-      color: #2d2622;
-      min-height: 100vh;
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      padding: calc(16px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));
+    }
+    .wrap { max-width: 480px; margin: 0 auto; }
+    .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    h1 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
+    .sub { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+    .streak {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 16px;
+      box-shadow: 0 8px 24px rgba(31, 29, 26, 0.05);
+      margin-bottom: 14px;
+    }
+    .meals {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .meal-btn {
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: var(--ink);
+      border-radius: 14px;
+      padding: 10px 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
-      padding: 24px 20px;
-    }
-    .card {
-      background: #ffffff;
-      width: 100%;
-      max-width: 390px;
-      border-radius: 24px;
-      padding: 28px 22px;
-      box-shadow: 0 12px 32px rgba(255, 122, 69, 0.12);
-      text-align: center;
-    }
-    h1 { font-size: 24px; margin-bottom: 6px; color: #e85d2a; }
-    .subtitle { font-size: 14px; color: #7a6d65; margin-bottom: 20px; }
-    .meal-selector {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 20px;
-    }
-    .meal-btn {
-      flex: 1;
-      padding: 10px 6px;
-      border-radius: 12px;
-      border: 1.5px solid #eee2d8;
-      background: #fff;
-      font-weight: 600;
-      font-size: 14px;
-      color: #6b5e55;
-      cursor: pointer;
+      gap: 4px;
     }
     .meal-btn.active {
-      background: #ffece3;
-      border-color: #ff7a45;
-      color: #e85d2a;
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
     }
-    .status-box {
-      background: #f9f3ee;
-      border-radius: 14px;
-      padding: 12px;
-      font-size: 14px;
-      margin-bottom: 18px;
-      color: #5c4f46;
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #cfc7bc;
     }
-    .preview-wrap {
-      display: none;
-      margin-bottom: 16px;
+    .meal-btn.done .dot { background: var(--ok); }
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--bg);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 13px;
+      margin-bottom: 12px;
     }
-    .preview-wrap img {
-      width: 100%;
-      max-height: 260px;
-      object-fit: cover;
-      border-radius: 16px;
-      border: 2px solid #f0e4da;
-    }
-    .action-btn {
-      width: 100%;
-      padding: 16px;
-      border: none;
-      border-radius: 16px;
-      font-size: 16px;
-      font-weight: 700;
-      color: #fff;
-      cursor: pointer;
-      margin-bottom: 10px;
-      transition: transform 0.1s;
-    }
-    .action-btn:active { transform: scale(0.98); }
-    .btn-checkin { background: linear-gradient(135deg, #ff8f5e, #ff5e2b); }
-    .btn-checkout { background: linear-gradient(135deg, #34c759, #229c42); }
-    .btn-send { background: #2d2622; display: none; }
-    .btn-retake {
-      background: transparent;
-      color: #7a6d65;
-      font-size: 14px;
-      border: none;
-      margin-top: 4px;
-      cursor: pointer;
-      display: none;
-    }
-    .message {
-      margin-top: 14px;
-      font-size: 14px;
+    .badge {
+      padding: 3px 9px;
+      border-radius: 999px;
       font-weight: 600;
-      min-height: 20px;
+      font-size: 12px;
+      background: #ece6dd;
+      color: var(--muted);
     }
-    .message.ok { color: #229c42; }
-    .message.err { color: #d93025; }
-    input[type="file"] { display: none; }
+    .badge.done { background: var(--ok-soft); color: var(--ok); }
+    .note {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 14px;
+      margin-bottom: 12px;
+      outline: none;
+    }
+    .note:focus { border-color: var(--accent); }
+    .preview {
+      display: none;
+      width: 100%;
+      max-height: 240px;
+      object-fit: cover;
+      border-radius: 14px;
+      margin-bottom: 12px;
+      border: 1px solid var(--line);
+    }
+    .preview.show { display: block; }
+    .actions { display: grid; gap: 8px; }
+    .btn {
+      width: 100%;
+      border: 0;
+      border-radius: 14px;
+      padding: 13px 14px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-secondary {
+      background: var(--bg);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      display: none;
+    }
+    .btn-secondary.show { display: block; }
+    .msg {
+      margin-top: 10px;
+      font-size: 13px;
+      color: var(--muted);
+      min-height: 18px;
+    }
+    .history-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      margin: 0 0 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .log-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 9px 0;
+      border-top: 1px solid var(--line);
+      font-size: 13px;
+    }
+    .log-item:first-child { border-top: 0; padding-top: 0; }
+    .reset-link {
+      background: none;
+      border: 0;
+      color: var(--muted);
+      font-size: 12px;
+      text-decoration: underline;
+      cursor: pointer;
+      padding: 0;
+    }
   </style>
 </head>
 <body>
-  <div class="card">
-    <h1>🍚 Check-in Ăn Cơm</h1>
-    <p class="subtitle">Chụp trực tiếp bằng camera sau nhé!</p>
-
-    <div class="meal-selector">
-      <button class="meal-btn" data-meal="Sáng">Sáng</button>
-      <button class="meal-btn" data-meal="Trưa">Trưa</button>
-      <button class="meal-btn" data-meal="Tối">Tối</button>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>Nhật Ký Ăn Cơm</h1>
+        <p class="sub" id="todayLabel"></p>
+      </div>
+      <div class="streak" id="streakBadge">0 ngày đủ bữa</div>
     </div>
 
-    <div class="status-box" id="statusBox">Đang tải trạng thái...</div>
+    <div class="card">
+      <div class="meals" id="mealTabs">
+        <button class="meal-btn active" data-meal="Sáng" type="button"><span class="dot"></span>Sáng</button>
+        <button class="meal-btn" data-meal="Trưa" type="button"><span class="dot"></span>Trưa</button>
+        <button class="meal-btn" data-meal="Tối" type="button"><span class="dot"></span>Tối</button>
+      </div>
 
-    <div class="preview-wrap" id="previewWrap">
-      <img id="previewImg" alt="Ảnh xem trước" />
+      <div class="status-row">
+        <span id="statusText">Chưa check-in</span>
+        <span class="badge" id="statusBadge">Pending</span>
+      </div>
+
+      <input class="note" id="noteInput" type="text" placeholder="Ghi chú nhanh (VD: cơm gà, ít cay...)" maxlength="120" />
+
+      <img class="preview" id="previewImg" alt="Ảnh bữa ăn" />
+      <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden />
+
+      <div class="actions">
+        <button class="btn btn-primary" id="captureBtn" type="button">Chụp Check-in Camera Sau</button>
+        <button class="btn btn-secondary" id="retryBtn" type="button">Gửi lại lên Discord</button>
+      </div>
+      <div class="msg" id="msgBox"></div>
     </div>
 
-    <!-- capture="environment" ép iPhone mở thẳng camera sau -->
-    <input type="file" id="cameraInput" accept="image/*" capture="environment" />
-
-    <button class="action-btn btn-checkin" id="checkinBtn">📸 Chụp Check-in (Bắt đầu ăn)</button>
-    <button class="action-btn btn-checkout" id="checkoutBtn">✅ Chụp Check-out (Hết bát)</button>
-
-    <button class="action-btn btn-send" id="sendBtn">🚀 Gửi ảnh ngay</button>
-    <button class="btn-retake" id="retakeBtn">Chụp lại ảnh khác</button>
-
-    <div class="message" id="msg"></div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <p class="history-title" style="margin:0;">Lịch sử hôm nay</p>
+        <button class="reset-link" id="resetTodayBtn" type="button">Reset ngày</button>
+      </div>
+      <div id="logList"><div class="log-item" style="color:var(--muted);">Chưa có bữa nào được ghi.</div></div>
+    </div>
   </div>
 
   <script src="app.js"></script>
