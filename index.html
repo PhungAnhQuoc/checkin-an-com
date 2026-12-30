@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="SumMeal" />
   <link rel="manifest" href="manifest.json" />
-  <title>SumMeal · Con Thú & Lịch Bữa</title>
+  <title>EAT WITH LOVE · SumMeal</title>
   <style>
     :root {
       --paper: #fbf9f5;
@@ -22,6 +22,7 @@
       --ok: #5a7d65;
       --ok-soft: #e7f2ea;
       --rose: #c96a5b;
+      --card-cream: #fdf9ee;
     }
     * { box-sizing: border-box; }
     body {
@@ -32,7 +33,7 @@
         var(--paper);
       background-size: 18px 18px;
       color: var(--ink);
-      padding: calc(10px + env(safe-area-inset-top)) 14px calc(92px + env(safe-area-inset-bottom));
+      padding: calc(10px + env(safe-area-inset-top)) 14px calc(94px + env(safe-area-inset-bottom));
     }
     .app { max-width: 440px; margin: 0 auto; }
 
@@ -79,7 +80,7 @@
 
     .couple-meta {
       text-align: right;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-family: -apple-system, sans-serif;
       margin-bottom: 10px;
     }
     .couple-names { font-size: 12px; color: var(--muted); }
@@ -93,7 +94,7 @@
     }
     .meal-chip {
       border: 1.5px dashed var(--line);
-      background: rgba(255,255,255,0.8);
+      background: rgba(255,255,255,0.82);
       border-radius: 16px;
       padding: 9px 6px;
       font-family: -apple-system, sans-serif;
@@ -101,6 +102,7 @@
       font-weight: 700;
       color: var(--muted);
       cursor: pointer;
+      white-space: nowrap;
     }
     .meal-chip.active {
       border-style: solid;
@@ -113,7 +115,7 @@
 
     /* Pet stage */
     .stage {
-      background: rgba(255,255,255,0.82);
+      background: rgba(255,255,255,0.84);
       border: 1.5px solid var(--line-soft);
       border-radius: 26px;
       padding: 16px 15px 16px;
@@ -184,6 +186,75 @@
       font-size: 12px;
       color: var(--muted);
       margin-bottom: 10px;
+    }
+
+    /* Love Note Card */
+    .love-bar {
+      display: grid;
+      gap: 8px;
+      margin-bottom: 12px;
+      font-family: -apple-system, sans-serif;
+    }
+    .love-card-stage {
+      background: var(--card-cream);
+      color: #23201d;
+      border-radius: 24px;
+      padding: 16px 16px 14px;
+      border: 1.5px solid #e6dcc8;
+      box-shadow: 0 10px 24px rgba(61, 54, 47, 0.12);
+      transform: rotate(-1.2deg);
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+      cursor: pointer;
+    }
+    .love-card-stage:active { transform: rotate(0deg) scale(0.985); }
+    .love-card-head {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #6b6054;
+    }
+    .love-card-heart { color: #e86b5c; font-size: 15px; }
+    .love-card-quote {
+      margin: 12px 0 14px;
+      font-size: 18px;
+      line-height: 1.3;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      text-align: left;
+    }
+    .love-card-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .love-card-time { font-size: 12px; font-weight: 600; color: #8c8175; }
+    .love-reply-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 999px;
+      border: 0;
+      background: #f9ded9;
+      color: #d95d39;
+      font-size: 17px;
+      font-weight: 800;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+    .love-presets {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+    .love-compose {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 6px;
     }
 
     /* Before / After photos */
@@ -458,22 +529,16 @@
         <div class="pet-wrap">
           <div class="pet-shadow"></div>
           <svg class="pet-svg" id="petSvg" viewBox="0 0 140 130" aria-label="Thú cưng ăn cơm">
-            <!-- Tai thỏ/mèo nét vẽ tay -->
             <path d="M40 42 C30 14, 52 10, 58 34" fill="#fffdf9" stroke="#6c5844" stroke-width="3" stroke-linecap="round"/>
             <path d="M100 42 C110 14, 88 10, 82 34" fill="#fffdf9" stroke="#6c5844" stroke-width="3" stroke-linecap="round"/>
-            <!-- Thân tròn kiểu Sumone -->
             <path d="M70 28 C108 28, 122 56, 120 84 C118 108, 96 116, 70 116 C44 116, 22 108, 20 84 C18 56, 32 28, 70 28 Z" fill="#fffdf9" stroke="#6c5844" stroke-width="3.2"/>
-            <!-- Má hồng -->
             <ellipse cx="43" cy="78" rx="8" ry="5" fill="#f3b6a6" opacity="0.75"/>
             <ellipse cx="97" cy="78" rx="8" ry="5" fill="#f3b6a6" opacity="0.75"/>
-            <!-- Mắt -->
             <g id="petEyes">
               <circle class="pet-eye" cx="53" cy="68" r="4.5" fill="#3d362f"/>
               <circle class="pet-eye" cx="87" cy="68" r="4.5" fill="#3d362f"/>
             </g>
-            <!-- Miệng -->
             <path id="petMouth" d="M62 79 Q70 87 78 79" fill="none" stroke="#3d362f" stroke-width="3" stroke-linecap="round"/>
-            <!-- Đạo cụ trên tay -->
             <g id="petProp" transform="translate(96, 86)">
               <circle cx="12" cy="10" r="10" fill="#f5ece0" stroke="#8a7358" stroke-width="2"/>
               <text x="12" y="14" text-anchor="middle" font-size="11">?</text>
@@ -497,6 +562,30 @@
 
         <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden />
         <input class="note-input" id="noteInput" type="text" placeholder="Ghi chú món ăn (VD: cơm gà, ít cay...)" maxlength="120" />
+
+        <div class="love-bar" id="loveBar">
+          <div class="love-card-stage" id="loveCardStage" title="Bấm để đổi thẻ lời nhắn">
+            <div class="love-card-head">
+              <span class="love-card-heart">♥</span>
+              <span id="loveFromLabel">FROM ANH</span>
+            </div>
+            <div class="love-card-quote" id="loveQuoteText">
+              Anh thích cách em luôn nhớ chụp cơm cho anh yên tâm.
+            </div>
+            <div class="love-card-foot">
+              <span class="love-card-time" id="loveTimeLabel">Vừa xong</span>
+              <button class="love-reply-btn" id="loveReplyBtn" title="Gửi lời nhắn qua Discord" type="button">↩</button>
+            </div>
+          </div>
+
+          <div class="love-presets" id="lovePresets"></div>
+
+          <div class="love-compose">
+            <input class="note-input" id="loveInput" type="text" placeholder="Lời nhắn kèm (VD: ăn ngon nha bé ♡)" style="margin:0;" maxlength="140" />
+            <button class="icon-btn" id="remindMealBtn" title="Gửi lời nhắc ăn cơm" type="button" style="width:auto;padding:0 12px;border-radius:12px;font-size:12px;font-weight:700;">Nhắc ăn</button>
+          </div>
+        </div>
+
         <button class="btn-doodle" id="primaryBtn" type="button">Chụp Check-in Camera Sau</button>
         <button class="btn-retry" id="retryBtn" type="button">Gửi lại lên Discord</button>
         <div class="msg" id="msgBox"></div>
