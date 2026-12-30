@@ -1,34 +1,44 @@
 const DEFAULT_WEBHOOK = "https://discord.com/api/webhooks/1587751509381091423/XbbqrWfOL4CJsla76VT57LxCd68QRCZJCuVGYQhXuWcUzppchlogTydH7GtUFyfts1FH";
-const STORAGE_KEY = "meal_diary_warm_v1";
-const MEALS = ["Sáng", "Trưa", "Tối", "Phụ"];
-const MAIN_MEALS = ["Sáng", "Trưa", "Tối"];
+const STORAGE_KEY = "summeal_pet_v1";
+const MEALS = ["Sáng", "Trưa", "Tối"];
 
-let currentMeal = "Tối";
-let currentKcal = 550;
-let selectedTags = new Set(["Ít cay"]);
+let currentMeal = "Sáng";
+let captureMode = "checkin"; // "checkin" | "checkout"
+let selectedDateKey = todayKey();
 let lastFailedJob = null;
 
-const dateSub = document.getElementById("dateSub");
-const streakChip = document.getElementById("streakChip");
-const mainMealsStat = document.getElementById("mainMealsStat");
-const kcalStat = document.getElementById("kcalStat");
-const waterStat = document.getElementById("waterStat");
-const mealTabs = document.getElementById("mealTabs");
-const statusText = document.getElementById("statusText");
-const statusBadge = document.getElementById("statusBadge");
-const noteInput = document.getElementById("noteInput");
-const tagRow = document.getElementById("tagRow");
-const portionRow = document.getElementById("portionRow");
-const previewImg = document.getElementById("previewImg");
+const viewHome = document.getElementById("viewHome");
+const viewCalendar = document.getElementById("viewCalendar");
+const fabCam = document.getElementById("fabCam");
+const setupCard = document.getElementById("setupCard");
+const coupleInput = document.getElementById("coupleInput");
+const startDateInput = document.getElementById("startDateInput");
+const webhookInput = document.getElementById("webhookInput");
+const coupleLabel = document.getElementById("coupleLabel");
+const loveDaysText = document.getElementById("loveDaysText");
+const streakPill = document.getElementById("streakPill");
+const mealStrip = document.getElementById("mealStrip");
+const petSvg = document.getElementById("petSvg");
+const petEyes = document.getElementById("petEyes");
+const petMouth = document.getElementById("petMouth");
+const petProp = document.getElementById("petProp");
+const quoteText = document.getElementById("quoteText");
+const statusLine = document.getElementById("statusLine");
+const photoPair = document.getElementById("photoPair");
+const beforeImg = document.getElementById("beforeImg");
+const afterImg = document.getElementById("afterImg");
+const beforeCap = document.getElementById("beforeCap");
+const afterCap = document.getElementById("afterCap");
 const cameraInput = document.getElementById("cameraInput");
-const galleryInput = document.getElementById("galleryInput");
-const cameraBtn = document.getElementById("cameraBtn");
-const galleryBtn = document.getElementById("galleryBtn");
+const noteInput = document.getElementById("noteInput");
+const primaryBtn = document.getElementById("primaryBtn");
 const retryBtn = document.getElementById("retryBtn");
 const msgBox = document.getElementById("msgBox");
-const todayHistory = document.getElementById("todayHistory");
-const webhookBox = document.getElementById("webhookBox");
-const webhookInput = document.getElementById("webhookInput");
+const monthSummaryPill = document.getElementById("monthSummaryPill");
+const calDayBig = document.getElementById("calDayBig");
+const calMonthLabel = document.getElementById("calMonthLabel");
+const calGrid = document.getElementById("calGrid");
+const dayDetail = document.getElementById("dayDetail");
 
 function todayKey(offsetDays = 0) {
   const d = new Date();
@@ -45,10 +55,14 @@ function loadState() {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY));
     return {
       days: raw?.days || {},
-      webhook: raw?.webhook || DEFAULT_WEBHOOK
+      settings: {
+        couple: raw?.settings?.couple || "Quốc & Em",
+        startDate: raw?.settings?.startDate || todayKey(),
+        webhook: raw?.settings?.webhook || DEFAULT_WEBHOOK
+      }
     };
   } catch {
-    return { days: {}, webhook: DEFAULT_WEBHOOK };
+    return { days: {}, settings: { couple: "Quốc & Em", startDate: todayKey(), webhook: DEFAULT_WEBHOOK } };
   }
 }
 
@@ -56,19 +70,59 @@ function saveState(state) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 }
 
+function calcLoveDays(startDate) {
+  const start = new Date(`${startDate}T00:00:00`);
+  if (Number.isNaN(start.getTime())) return 1;
+  return Math.max(1, Math.floor((Date.now() - start.getTime()) / 86400000) + 1);
+}
+
 function calcStreak(days) {
   let streak = 0;
   for (let i = 0; i < 365; i++) {
-    const day = days[todayKey(-i)] || {};
-    const done = MAIN_MEALS.filter((m) => day[m]?.checkinAt).length;
-    if (done === MAIN_MEALS.length) streak++;
+    const dayMeals = days[todayKey(-i)] || {};
+    const done = MEALS.filter((m) => dayMeals[m]?.checkoutAt).length;
+    if (done === MEALS.length) streak++;
     else if (i === 0) continue;
     else break;
   }
   return streak;
 }
 
-async function compressImage(file, maxWidth = 1024, quality = 0.8) {
+function hopPet() {
+  petSvg.classList.remove("hop");
+  void petSvg.offsetWidth;
+  petSvg.classList.add("hop");
+}
+
+function setPetMood(mode) {
+  petSvg.classList.toggle("full", mode === "done");
+  if (mode === "pending") {
+    petEyes.innerHTML = `
+      <circle class="pet-eye" cx="53" cy="68" r="4.5" fill="#3d362f"/>
+      <circle class="pet-eye" cx="87" cy="68" r="4.5" fill="#3d362f"/>
+    `;
+    petMouth.setAttribute("d", "M62 79 Q70 86 78 79");
+    petProp.innerHTML = `<circle cx="12" cy="10" r="10" fill="#f5ece0" stroke="#8a7358" stroke-width="2"/><text x="12" y="14" text-anchor="middle" font-size="11">?</text>`;
+  } else if (mode === "eating") {
+    petEyes.innerHTML = `
+      <circle cx="53" cy="67" r="5.5" fill="#3d362f"/>
+      <circle cx="87" cy="67" r="5.5" fill="#3d362f"/>
+      <circle cx="55" cy="65" r="1.8" fill="#fff"/>
+      <circle cx="89" cy="65" r="1.8" fill="#fff"/>
+    `;
+    petMouth.setAttribute("d", "M64 78 Q70 89 76 78 Z");
+    petProp.innerHTML = `<circle cx="12" cy="10" r="10" fill="#e7f2ea" stroke="#5a7d65" stroke-width="2"/><text x="12" y="14" text-anchor="middle" font-size="11">🍽</text>`;
+  } else {
+    petEyes.innerHTML = `
+      <path d="M47 68 Q53 62 59 68" fill="none" stroke="#3d362f" stroke-width="3" stroke-linecap="round"/>
+      <path d="M81 68 Q87 62 93 68" fill="none" stroke="#3d362f" stroke-width="3" stroke-linecap="round"/>
+    `;
+    petMouth.setAttribute("d", "M60 78 Q70 90 80 78");
+    petProp.innerHTML = `<circle cx="12" cy="10" r="10" fill="#fce8e4" stroke="#c96a5b" stroke-width="2"/><text x="12" y="14" text-anchor="middle" font-size="11">♥</text>`;
+  }
+}
+
+async function compressImage(file, maxWidth = 960, quality = 0.78) {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, maxWidth / bitmap.width);
   const canvas = document.createElement("canvas");
@@ -79,10 +133,18 @@ async function compressImage(file, maxWidth = 1024, quality = 0.8) {
   return new Promise((resolve) => canvas.toBlob((b) => resolve(b || file), "image/jpeg", quality));
 }
 
+function blobToDataUrl(blob) {
+  return new Promise((resolve) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.readAsDataURL(blob);
+  });
+}
+
 async function postWebhook({ content, blob = null, filename = "meal.jpg" }) {
-  const webhook = loadState().webhook;
+  const webhook = loadState().settings.webhook;
   if (!webhook || webhook.includes("DAN_WEBHOOK")) {
-    msgBox.textContent = "Bấm 🔔 ở góc trên để dán Discord Webhook URL.";
+    msgBox.textContent = "Bấm ⚙ ở góc phải để dán Discord Webhook URL.";
     return false;
   }
   try {
@@ -110,85 +172,63 @@ async function postWebhook({ content, blob = null, filename = "meal.jpg" }) {
   }
 }
 
-function renderToday() {
+function renderHome() {
   const state = loadState();
   const key = todayKey();
-  const day = state.days[key] || { meals: {}, waterMl: 0 };
-  const mealsMap = day.meals || {};
+  const dayData = state.days[key] || {};
+  const doneToday = MEALS.filter((m) => dayData[m]?.checkoutAt).length;
 
-  const now = new Date();
-  dateSub.textContent = now.toLocaleDateString("vi-VN", {
-    weekday: "long",
-    day: "2-digit",
-    month: "2-digit"
+  coupleLabel.textContent = `♥ ${state.settings.couple}`;
+  loveDaysText.textContent = `${calcLoveDays(state.settings.startDate)} ngày bên nhau`;
+  streakPill.textContent = `🔥 ${calcStreak(state.days)}d · ${doneToday}/3`;
+
+  [...mealStrip.querySelectorAll(".meal-chip")].forEach((chip) => {
+    const meal = chip.dataset.meal;
+    const entry = dayData[meal];
+    chip.classList.toggle("active", meal === currentMeal);
+    chip.classList.toggle("eating", Boolean(entry?.checkinAt && !entry?.checkoutAt));
+    chip.classList.toggle("done", Boolean(entry?.checkoutAt));
   });
 
-  const mainDone = MAIN_MEALS.filter((m) => mealsMap[m]?.checkinAt).length;
-  const totalKcal = MEALS.reduce((sum, m) => sum + (mealsMap[m]?.checkinAt ? (mealsMap[m].kcal || 0) : 0), 0);
-  const waterL = ((day.waterMl || 0) / 1000).toFixed(1).replace(/\.0$/, "");
-
-  streakChip.textContent = `🔥 ${calcStreak(state.days)} ngày`;
-  mainMealsStat.innerHTML = `${mainDone}/3 <small>đã ghi</small>`;
-  kcalStat.innerHTML = `${totalKcal.toLocaleString("vi-VN")} <small>kcal</small>`;
-  waterStat.innerHTML = `${waterL}L <small>+250ml</small>`;
-
-  [...mealTabs.querySelectorAll(".meal-btn")].forEach((btn) => {
-    const m = btn.dataset.meal;
-    const e = mealsMap[m];
-    btn.classList.toggle("active", m === currentMeal);
-    btn.classList.toggle("eating", Boolean(e?.checkinAt && !e?.checkoutAt));
-    btn.classList.toggle("done", Boolean(e?.checkoutAt));
-  });
-
-  const entry = mealsMap[currentMeal];
-  if (!entry?.checkinAt) {
-    statusText.textContent = `Bữa ${currentMeal}: Chưa check-in`;
-    statusBadge.textContent = "Pending";
-    statusBadge.className = "badge";
-    cameraBtn.textContent = "📷 Chụp Check-in Camera Sau";
-    cameraBtn.className = "btn-cam";
-  } else if (!entry.checkoutAt) {
-    statusText.textContent = `Bữa ${currentMeal}: Đang ăn từ ${entry.checkinTime}`;
-    statusBadge.textContent = "Eating";
-    statusBadge.className = "badge";
-    cameraBtn.textContent = "✅ Check-out (Đã ăn xong)";
-    cameraBtn.className = "btn-cam checkout";
+  const entry = dayData[currentMeal];
+  if (entry?.checkinThumb || entry?.checkoutThumb) {
+    photoPair.classList.add("show");
+    beforeImg.src = entry.checkinThumb || "";
+    beforeCap.textContent = entry.checkinTime ? `Trước · ${entry.checkinTime}` : "Trước khi ăn";
+    afterImg.src = entry.checkoutThumb || "";
+    afterCap.textContent = entry.checkoutTime ? `Sau · ${entry.checkoutTime}` : "Chờ chụp lúc xong";
   } else {
-    statusText.textContent = `Bữa ${currentMeal}: ${entry.checkinTime}–${entry.checkoutTime} (${entry.minutes}p)`;
-    statusBadge.textContent = "Done";
-    statusBadge.className = "badge done";
-    cameraBtn.textContent = "📷 Chụp Check-in Camera Sau";
-    cameraBtn.className = "btn-cam";
+    photoPair.classList.remove("show");
   }
 
-  [...tagRow.querySelectorAll(".tag")].forEach((t) =>
-    t.classList.toggle("active", selectedTags.has(t.dataset.tag))
-  );
-  [...portionRow.querySelectorAll(".portion-btn")].forEach((p) =>
-    p.classList.toggle("active", Number(p.dataset.kcal) === currentKcal)
-  );
+  if (!entry?.checkinAt) {
+    setPetMood("pending");
+    quoteText.textContent = `Bữa ${currentMeal} chưa mở bát — chụp một tấm cho bé xem nha.`;
+    statusLine.textContent = `Bữa ${currentMeal} · Chưa check-in`;
+    primaryBtn.textContent = "Chụp Check-in Camera Sau";
+    primaryBtn.className = "btn-doodle";
+  } else if (!entry.checkoutAt) {
+    setPetMood("eating");
+    quoteText.textContent = "Đang ăn ngon miệng! Xong nhớ chụp lại bát xem có sạch không nha.";
+    statusLine.textContent = `Bữa ${currentMeal} · Đang ăn từ ${entry.checkinTime}`;
+    primaryBtn.textContent = "Chụp Ảnh Check-out (Đã Ăn Xong)";
+    primaryBtn.className = "btn-doodle checkout";
+  } else {
+    setPetMood("done");
+    quoteText.textContent = "Ngoan quá, no căng bụng rồi! Chạm vào bé để nựng tiếp nha.";
+    statusLine.textContent = `Bữa ${currentMeal} · ${entry.checkinTime}–${entry.checkoutTime} (${entry.minutes}p)`;
+    primaryBtn.textContent = "Chụp Check-in Lại";
+    primaryBtn.className = "btn-doodle";
+  }
+}
 
-  const items = MEALS.filter((m) => mealsMap[m]?.checkinAt).map((m) => {
-    const e = mealsMap[m];
-    const title = e.note ? `${m} · ${e.note}` : `Bữa ${m}`;
-    const tagsTxt = e.tags?.length ? e.tags.join(", ") : "Đã check-in";
-    const thumbHtml = e.thumb
-      ? `<img class="thumb" src="${e.thumb}" alt="${m}" />`
-      : `<div class="thumb">🍽</div>`;
-    return `
-      <div class="hist-item">
-        ${thumbHtml}
-        <div class="hist-meta">
-          <div class="hist-top"><span>${title}</span><span class="hist-time">${e.checkinTime}</span></div>
-          <div class="hist-sub"><span class="kcal-pill">${e.kcal || 550} kcal</span><span>${tagsTxt}</span></div>
-        </div>
-      </div>
-    `;
-  });
-
-  todayHistory.innerHTML = items.length
-    ? items.join("")
-    : `<div style="font-size:12px;color:var(--muted);">Chưa có bữa nào hôm nay.</div>`;
+function stickerForDay(dayData) {
+  if (!dayData) return "";
+  const done = MEALS.filter((m) => dayData[m]?.checkoutAt).length;
+  if (done === 3) return "🍱";
+  if (done === 2) return "🍙";
+  if (done === 1) return "🥣";
+  return MEALS.some((m) => dayData[m]?.checkinAt) ? "⏳" : "";
 }
 
 function renderCalendar() {
@@ -196,151 +236,177 @@ function renderCalendar() {
   const now = new Date();
   const y = now.getFullYear();
   const m = now.getMonth();
-  const count = new Date(y, m + 1, 0).getDate();
-  const grid = document.getElementById("calGrid");
-  let html = "";
-  for (let d = 1; d <= count; d++) {
+  const today = todayKey();
+  const doneToday = MEALS.filter((meal) => state.days[today]?.[meal]?.checkoutAt).length;
+
+  monthSummaryPill.textContent = `${doneToday}/3 hôm nay`;
+  calDayBig.textContent = String(now.getDate());
+  calMonthLabel.textContent = now.toLocaleDateString("en-US", { month: "long" }).toUpperCase();
+
+  const dows = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+  const firstDow = new Date(y, m, 1).getDay();
+  const daysInMonth = new Date(y, m + 1, 0).getDate();
+
+  let html = dows.map((d) => `<div class="cal-dow">${d}</div>`).join("");
+  for (let i = 0; i < firstDow; i++) html += `<div class="cal-cell empty"></div>`;
+
+  for (let d = 1; d <= daysInMonth; d++) {
     const key = `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-    const done = MAIN_MEALS.filter((meal) => state.days[key]?.meals?.[meal]?.checkinAt).length;
-    html += `<div class="cal-cell ${done === 3 ? "full" : ""}"><span>${d}</span><span>${done === 3 ? "🍱" : `${done}/3`}</span></div>`;
+    const isToday = key === today ? "today" : "";
+    html += `<div class="cal-cell ${isToday}" data-key="${key}"><span class="cal-num">${d}</span><span class="sticker">${stickerForDay(state.days[key])}</span></div>`;
   }
-  grid.innerHTML = html;
+  calGrid.innerHTML = html;
+  renderDayDetail(selectedDateKey);
 }
 
-function renderAlbum() {
-  const state = loadState();
-  const cards = [];
-  Object.entries(state.days)
-    .sort(([a], [b]) => b.localeCompare(a))
-    .forEach(([key, day]) => {
-      MEALS.forEach((m) => {
-        const e = day?.meals?.[m];
-        if (e?.thumb) {
-          cards.push(`
-            <div class="album-card">
-              <img src="${e.thumb}" alt="${m}" />
-              <div class="cap"><strong>${m}</strong> · ${key.slice(5)}<br /><span style="color:var(--muted);">${e.note || `${e.kcal} kcal`}</span></div>
-            </div>
-          `);
-        }
-      });
-    });
-  document.getElementById("albumGrid").innerHTML = cards.length
-    ? cards.join("")
-    : `<div style="font-size:12px;color:var(--muted);">Chưa có ảnh nào trong album.</div>`;
-}
-
-function renderStats() {
-  const state = loadState();
-  const days = Object.values(state.days);
-  const totalMeals = days.reduce(
-    (s, d) => s + MEALS.filter((m) => d?.meals?.[m]?.checkinAt).length,
-    0
-  );
-  const totalKcal = days.reduce(
-    (s, d) => s + MEALS.reduce((k, m) => k + (d?.meals?.[m]?.checkinAt ? (d.meals[m].kcal || 0) : 0), 0),
-    0
-  );
-  document.getElementById("statsCard").innerHTML = `
-    <div class="hist-title" style="margin-bottom:8px;">Tổng quan</div>
-    <div style="font-size:14px;line-height:1.8;">
-      • Streak hiện tại: <strong>${calcStreak(state.days)} ngày</strong><br />
-      • Tổng số bữa đã ghi: <strong>${totalMeals} bữa</strong><br />
-      • Tổng năng lượng ước tính: <strong>${totalKcal.toLocaleString("vi-VN")} kcal</strong>
-    </div>
-  `;
-}
-
-async function submitMealFile(file) {
-  if (!file) return;
-  const blob = await compressImage(file);
-  const thumb = await new Promise((resolve) => {
-    const r = new FileReader();
-    r.onload = () => resolve(r.result);
-    r.readAsDataURL(blob);
+function renderDayDetail(key) {
+  const dayData = loadState().days[key] || {};
+  const rows = MEALS.map((meal) => {
+    const e = dayData[meal];
+    if (!e?.checkinAt) return `<div>• <strong>${meal}</strong>: chưa ghi</div>`;
+    const note = e.note ? ` (${e.note})` : "";
+    const imgs = (e.checkinThumb || e.checkoutThumb)
+      ? `<div class="detail-pair">${e.checkinThumb ? `<img src="${e.checkinThumb}" alt="Trước"/>` : "<div></div>"}${e.checkoutThumb ? `<img src="${e.checkoutThumb}" alt="Sau"/>` : "<div></div>"}</div>`
+      : "";
+    if (!e.checkoutAt) return `<div>• <strong>${meal}</strong>: đang ăn từ ${e.checkinTime}${note}${imgs}</div>`;
+    return `<div>• <strong>${meal}</strong>: ${e.checkinTime}–${e.checkoutTime} · ${e.minutes}p${note}${imgs}</div>`;
   });
+  dayDetail.innerHTML = `<div style="font-weight:700;margin-bottom:6px;">Ngày ${key}</div>${rows.join("")}`;
+}
 
-  previewImg.src = thumb;
-  previewImg.classList.add("show");
-  msgBox.textContent = "Đang nén ảnh và gửi check-in...";
+petSvg.addEventListener("click", () => {
+  hopPet();
+  msgBox.textContent = "Bé vừa vẫy tai chào bạn ♡";
+});
 
+document.querySelectorAll(".nav-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const target = btn.dataset.view;
+    document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b === btn));
+    viewHome.classList.toggle("active", target === "viewHome");
+    viewCalendar.classList.toggle("active", target === "viewCalendar");
+    fabCam.classList.toggle("show", target === "viewCalendar");
+    if (target === "viewCalendar") renderCalendar();
+    else renderHome();
+  });
+});
+
+fabCam.addEventListener("click", () => {
+  document.querySelector('.nav-btn[data-view="viewHome"]').click();
+  primaryBtn.click();
+});
+
+document.getElementById("toggleSetupBtn").addEventListener("click", () => {
+  const s = loadState().settings;
+  coupleInput.value = s.couple;
+  startDateInput.value = s.startDate;
+  webhookInput.value = s.webhook === DEFAULT_WEBHOOK ? "" : s.webhook;
+  setupCard.classList.toggle("show");
+});
+
+document.getElementById("saveSetupBtn").addEventListener("click", () => {
   const state = loadState();
-  const key = todayKey();
-  state.days[key] = state.days[key] || { meals: {}, waterMl: 0 };
-  const now = new Date();
-  const checkinTime = formatHM(now);
-  const note = noteInput.value.trim();
-  const tags = [...selectedTags];
-
-  state.days[key].meals[currentMeal] = {
-    checkinAt: now.getTime(),
-    checkinTime,
-    checkoutAt: null,
-    checkoutTime: null,
-    minutes: null,
-    note,
-    tags,
-    kcal: currentKcal,
-    thumb
+  state.settings = {
+    couple: coupleInput.value.trim() || "Quốc & Em",
+    startDate: startDateInput.value || todayKey(),
+    webhook: webhookInput.value.trim() || DEFAULT_WEBHOOK
   };
   saveState(state);
-  noteInput.value = "";
-  renderToday();
+  setupCard.classList.remove("show");
+  msgBox.textContent = "Đã lưu cài đặt.";
+  renderHome();
+});
 
-  const tagLine = tags.length ? ` [${tags.join(" · ")}]` : "";
-  const content = `🍽️ **Check-in bữa ${currentMeal}** (${checkinTime}) · ~${currentKcal} kcal${tagLine}${note ? `\n> ${note}` : ""}`;
-  const ok = await postWebhook({ content, blob, filename: `meal-${Date.now()}.jpg` });
-  if (ok) msgBox.textContent = `Đã gửi check-in bữa ${currentMeal}. Nhớ check-out khi ăn xong!`;
-}
-
-mealTabs.addEventListener("click", (e) => {
-  const btn = e.target.closest(".meal-btn");
-  if (!btn) return;
-  currentMeal = btn.dataset.meal;
+mealStrip.addEventListener("click", (e) => {
+  const chip = e.target.closest(".meal-chip");
+  if (!chip) return;
+  currentMeal = chip.dataset.meal;
   msgBox.textContent = "";
-  renderToday();
+  hopPet();
+  renderHome();
 });
 
-tagRow.addEventListener("click", (e) => {
-  const btn = e.target.closest(".tag");
-  if (!btn) return;
-  const tag = btn.dataset.tag;
-  if (selectedTags.has(tag)) selectedTags.delete(tag);
-  else selectedTags.add(tag);
-  renderToday();
+calGrid.addEventListener("click", (e) => {
+  const cell = e.target.closest(".cal-cell[data-key]");
+  if (!cell) return;
+  selectedDateKey = cell.dataset.key;
+  renderDayDetail(selectedDateKey);
 });
 
-portionRow.addEventListener("click", (e) => {
-  const btn = e.target.closest(".portion-btn");
-  if (!btn) return;
-  currentKcal = Number(btn.dataset.kcal);
-  renderToday();
+document.getElementById("resetTodayBtn").addEventListener("click", () => {
+  const state = loadState();
+  delete state.days[todayKey()];
+  saveState(state);
+  msgBox.textContent = "Đã reset lịch hôm nay.";
+  renderCalendar();
+  renderHome();
 });
 
-cameraBtn.addEventListener("click", async () => {
+primaryBtn.addEventListener("click", () => {
+  const entry = loadState().days[todayKey()]?.[currentMeal];
+  captureMode = entry?.checkinAt && !entry?.checkoutAt ? "checkout" : "checkin";
+  cameraInput.click();
+});
+
+cameraInput.addEventListener("change", async () => {
+  const file = cameraInput.files?.[0];
+  cameraInput.value = "";
+  if (!file) return;
+
+  msgBox.textContent = "Đang nén ảnh và gửi Discord...";
+  const blob = await compressImage(file);
+  const thumb = await blobToDataUrl(blob);
+
   const state = loadState();
   const key = todayKey();
-  const entry = state.days[key]?.meals?.[currentMeal];
-  if (entry?.checkinAt && !entry?.checkoutAt) {
-    const now = new Date();
+  state.days[key] = state.days[key] || {};
+  const now = new Date();
+  const meal = currentMeal;
+
+  if (captureMode === "checkout" && state.days[key][meal]?.checkinAt) {
+    const entry = state.days[key][meal];
     const minutes = Math.max(1, Math.round((now.getTime() - entry.checkinAt) / 60000));
     entry.checkoutAt = now.getTime();
     entry.checkoutTime = formatHM(now);
     entry.minutes = minutes;
+    entry.checkoutThumb = thumb;
     saveState(state);
-    renderToday();
+    hopPet();
+    renderHome();
+
     const ok = await postWebhook({
-      content: `✅ **Check-out bữa ${currentMeal}** (${entry.checkoutTime}) — ăn hết **${minutes} phút**.`
+      content: `✅ **Check-out bữa ${meal}** (${entry.checkoutTime}) — ăn hết **${minutes} phút** (ảnh lúc ăn xong).`,
+      blob,
+      filename: `checkout-${Date.now()}.jpg`
     });
-    if (ok) msgBox.textContent = `Đã check-out bữa ${currentMeal} (${minutes} phút).`;
+    if (ok) msgBox.textContent = `Đã gửi ảnh check-out bữa ${meal} (${minutes} phút).`;
     return;
   }
-  cameraInput.click();
-});
 
-galleryBtn.addEventListener("click", () => galleryInput.click());
-cameraInput.addEventListener("change", () => submitMealFile(cameraInput.files?.[0]));
-galleryInput.addEventListener("change", () => submitMealFile(galleryInput.files?.[0]));
+  const note = noteInput.value.trim();
+  const checkinTime = formatHM(now);
+  state.days[key][meal] = {
+    checkinAt: now.getTime(),
+    checkinTime,
+    checkinThumb: thumb,
+    checkoutAt: null,
+    checkoutTime: null,
+    checkoutThumb: null,
+    minutes: null,
+    note
+  };
+  saveState(state);
+  noteInput.value = "";
+  hopPet();
+  renderHome();
+
+  const ok = await postWebhook({
+    content: `🍽️ **Check-in bữa ${meal}** (${checkinTime})${note ? `\n> ${note}` : ""}`,
+    blob,
+    filename: `checkin-${Date.now()}.jpg`
+  });
+  if (ok) msgBox.textContent = `Đã gửi check-in bữa ${meal}. Xong bấm nút xanh để chụp lại!`;
+});
 
 retryBtn.addEventListener("click", async () => {
   if (!lastFailedJob) return;
@@ -348,48 +414,4 @@ retryBtn.addEventListener("click", async () => {
   if (ok) msgBox.textContent = "Đã gửi lại lên Discord.";
 });
 
-document.getElementById("waterBtn").addEventListener("click", () => {
-  const state = loadState();
-  const key = todayKey();
-  state.days[key] = state.days[key] || { meals: {}, waterMl: 0 };
-  state.days[key].waterMl = (state.days[key].waterMl || 0) + 250;
-  saveState(state);
-  renderToday();
-});
-
-document.getElementById("resetTodayBtn").addEventListener("click", () => {
-  const state = loadState();
-  delete state.days[todayKey()];
-  saveState(state);
-  previewImg.classList.remove("show");
-  msgBox.textContent = "Đã reset lịch sử hôm nay.";
-  renderToday();
-});
-
-document.getElementById("webhookBtn").addEventListener("click", () => {
-  const s = loadState();
-  webhookInput.value = s.webhook === DEFAULT_WEBHOOK ? "" : s.webhook;
-  webhookBox.classList.toggle("show");
-});
-
-document.getElementById("saveWebhookBtn").addEventListener("click", () => {
-  const state = loadState();
-  state.webhook = webhookInput.value.trim() || DEFAULT_WEBHOOK;
-  saveState(state);
-  webhookBox.classList.remove("show");
-  msgBox.textContent = "Đã lưu Discord Webhook.";
-});
-
-document.querySelectorAll(".tab-btn").forEach((btn) =>
-  btn.addEventListener("click", () => {
-    const view = btn.dataset.view;
-    document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b === btn));
-    document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === view));
-    if (view === "viewToday") renderToday();
-    if (view === "viewCalendar") renderCalendar();
-    if (view === "viewAlbum") renderAlbum();
-    if (view === "viewStats") renderStats();
-  })
-);
-
-renderToday();
+renderHome();
