@@ -1,5 +1,5 @@
 const DEFAULT_WEBHOOK = "https://discord.com/api/webhooks/1587751509381091423/XbbqrWfOL4CJsla76VT57LxCd68QRCZJCuVGYQhXuWcUzppchlogTydH7GtUFyfts1FH";
-const STORAGE_KEY = "summeal_pet_v1";
+const STORAGE_KEY = "summeal_pet_embed_v1";
 const MEALS = ["Sáng", "Trưa", "Tối"];
 
 let currentMeal = "Sáng";
@@ -62,7 +62,10 @@ function loadState() {
       }
     };
   } catch {
-    return { days: {}, settings: { couple: "Quốc & Em", startDate: todayKey(), webhook: DEFAULT_WEBHOOK } };
+    return {
+      days: {},
+      settings: { couple: "Quốc & Em", startDate: todayKey(), webhook: DEFAULT_WEBHOOK }
+    };
   }
 }
 
@@ -141,31 +144,70 @@ function blobToDataUrl(blob) {
   });
 }
 
-async function postWebhook({ content, blob = null, filename = "meal.jpg" }) {
+async function postWebhook({
+  title,
+  description,
+  meal,
+  note,
+  timeLabel,
+  footerText,
+  color = 0xd95d39,
+  blob = null,
+  filename = "meal.jpg"
+}) {
   const webhook = loadState().settings.webhook;
   if (!webhook || webhook.includes("DAN_WEBHOOK")) {
     msgBox.textContent = "Bấm ⚙ ở góc phải để dán Discord Webhook URL.";
     return false;
   }
+
+  const fields = [
+    { name: "Món ăn", value: meal || "Bữa ăn", inline: true },
+    { name: "Thời gian", value: timeLabel || formatHM(), inline: true }
+  ];
+  if (note) {
+    fields.push({ name: "Ghi chú", value: note, inline: false });
+  }
+
+  const embed = {
+    author: { name: "EAT WITH LOVE" },
+    title,
+    description,
+    color,
+    fields,
+    footer: { text: footerText || "Một lời nhắc nhỏ: Nhớ ăn uống đầy đủ nhé! ♡" },
+    timestamp: new Date().toISOString()
+  };
+
+  if (blob) {
+    embed.image = { url: `attachment://${filename}` };
+  }
+
+  const payload = {
+    username: "EAT WITH LOVE",
+    embeds: [embed]
+  };
+
   try {
-    const res = blob
-      ? await (() => {
-          const form = new FormData();
-          form.append("payload_json", JSON.stringify({ content }));
-          form.append("file", blob, filename);
-          return fetch(webhook, { method: "POST", body: form });
-        })()
-      : await fetch(webhook, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ content })
-        });
+    let res;
+    if (blob) {
+      const form = new FormData();
+      form.append("payload_json", JSON.stringify(payload));
+      form.append("file", blob, filename);
+      res = await fetch(webhook, { method: "POST", body: form });
+    } else {
+      res = await fetch(webhook, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+    }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     lastFailedJob = null;
     retryBtn.classList.remove("show");
     return true;
   } catch {
-    lastFailedJob = { content, blob, filename };
+    lastFailedJob = { title, description, meal, note, timeLabel, footerText, color, blob, filename };
     retryBtn.classList.add("show");
     msgBox.textContent = "Gửi Discord lỗi — bấm 'Gửi lại lên Discord'.";
     return false;
@@ -274,6 +316,29 @@ function renderDayDetail(key) {
   dayDetail.innerHTML = `<div style="font-weight:700;margin-bottom:6px;">Ngày ${key}</div>${rows.join("")}`;
 }
 
+function ensureSetupTestButton() {
+  if (!setupCard || document.getElementById("testWebhookBtn")) return;
+  const btn = document.createElement("button");
+  btn.id = "testWebhookBtn";
+  btn.type = "button";
+  btn.className = "btn-retry show";
+  btn.style.marginTop = "6px";
+  btn.textContent = "Test gửi Embed lên Discord";
+  btn.addEventListener("click", async () => {
+    const ok = await postWebhook({
+      title: "Thông báo bữa ăn mới!",
+      description: "Hôm nay · Bữa trưa\nEm vừa check-in bữa trưa ♡",
+      meal: "Cơm gà",
+      note: "Test kết nối webhook từ SumMeal",
+      timeLabel: formatHM(),
+      footerText: "Một lời nhắc nhỏ: Nhớ ăn uống đầy đủ nhé! ♡",
+      color: 0xd95d39
+    });
+    if (ok) msgBox.textContent = "Đã gửi Embed test lên Discord.";
+  });
+  setupCard.appendChild(btn);
+}
+
 petSvg.addEventListener("click", () => {
   hopPet();
   msgBox.textContent = "Bé vừa vẫy tai chào bạn ♡";
@@ -301,6 +366,7 @@ document.getElementById("toggleSetupBtn").addEventListener("click", () => {
   coupleInput.value = s.couple;
   startDateInput.value = s.startDate;
   webhookInput.value = s.webhook === DEFAULT_WEBHOOK ? "" : s.webhook;
+  ensureSetupTestButton();
   setupCard.classList.toggle("show");
 });
 
@@ -375,7 +441,13 @@ cameraInput.addEventListener("change", async () => {
     renderHome();
 
     const ok = await postWebhook({
-      content: `✅ **Check-out bữa ${meal}** (${entry.checkoutTime}) — ăn hết **${minutes} phút** (ảnh lúc ăn xong).`,
+      title: "Đã hoàn thành bữa ăn!",
+      description: `Hôm nay · Bữa ${meal}\nĂn hết **${minutes} phút** ♡`,
+      meal: entry.note ? `${meal} · ${entry.note}` : meal,
+      note: `Từ ${entry.checkinTime} đến ${entry.checkoutTime}`,
+      timeLabel: entry.checkoutTime,
+      footerText: "Một lời nhắc nhỏ: Nghỉ ngơi nhẹ sau bữa nhé! ♡",
+      color: 0x267a54,
       blob,
       filename: `checkout-${Date.now()}.jpg`
     });
@@ -401,7 +473,13 @@ cameraInput.addEventListener("change", async () => {
   renderHome();
 
   const ok = await postWebhook({
-    content: `🍽️ **Check-in bữa ${meal}** (${checkinTime})${note ? `\n> ${note}` : ""}`,
+    title: "Thông báo bữa ăn mới!",
+    description: `Hôm nay · Bữa ${meal}\nEm vừa check-in bữa ${meal} ♡`,
+    meal: note || `Bữa ${meal}`,
+    note: note ? `Ghi chú: ${note}` : "",
+    timeLabel: checkinTime,
+    footerText: "Một lời nhắc nhỏ: Nhớ chụp lại khi ăn xong nhé! ♡",
+    color: 0xd95d39,
     blob,
     filename: `checkin-${Date.now()}.jpg`
   });
