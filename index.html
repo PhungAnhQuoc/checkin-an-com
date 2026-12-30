@@ -3,439 +3,552 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#fbf9f5" />
+  <meta name="theme-color" content="#f5f1ea" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="SumMeal" />
+  <meta name="apple-mobile-web-app-title" content="Ăn Cơm" />
   <link rel="manifest" href="manifest.json" />
-  <title>SumMeal · Trang Chủ & Lịch Bữa</title>
+  <title>Nhật Ký Ăn Cơm — Hôm Nay</title>
   <style>
     :root {
-      --paper: #fbf9f5;
-      --paper-2: #f4efe6;
-      --ink: #3d362f;
-      --muted: #8b8176;
-      --line: #dcd3c6;
-      --line-soft: #ebe4d8;
-      --accent: #b88c5a;
-      --accent-soft: #f5ece0;
-      --ok: #5a7d65;
-      --ok-soft: #e7f2ea;
-      --rose: #c96a5b;
+      --outer: #151413;
+      --paper: #f6f3ed;
+      --card: #fbf9f5;
+      --ink: #221f1c;
+      --muted: #787169;
+      --line: #e7e1d7;
+      --rust: #b5451b;
+      --rust-soft: #fdf0ea;
+      --ok: #267a54;
+      --ok-soft: #eaf6f0;
+      --water-bg: #e4f2f9;
+      --water-ink: #2b7da3;
+      --warn-bg: #f9efd8;
+      --warn-ink: #9c6b19;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: "Georgia", "Times New Roman", -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background:
-        radial-gradient(rgba(139, 129, 118, 0.12) 1px, transparent 0),
-        var(--paper);
-      background-size: 18px 18px;
+        radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 0),
+        var(--outer);
+      background-size: 16px 16px;
       color: var(--ink);
-      padding: calc(10px + env(safe-area-inset-top)) 14px calc(92px + env(safe-area-inset-bottom));
+      min-height: 100dvh;
+      padding: calc(14px + env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom));
     }
-    .app { max-width: 440px; margin: 0 auto; }
+    .frame { max-width: 440px; margin: 0 auto; }
+    .frame-caption {
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.62);
+      margin: 0 0 10px 4px;
+    }
+    .sheet {
+      background: var(--paper);
+      border-radius: 26px;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    .content { padding: 18px 16px 86px; }
 
-    /* Top bar */
-    .topbar {
+    /* Header */
+    .head {
       display: flex;
-      align-items: center;
       justify-content: space-between;
-      padding: 4px 2px 10px;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 14px;
     }
-    .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    h1 {
+      margin: 0;
+      font-size: 28px;
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+      font-weight: 800;
+    }
+    .date-sub { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+    .head-actions { display: flex; align-items: center; gap: 6px; }
+    .streak-chip {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 6px 10px;
       font-size: 12px;
       font-weight: 700;
-      background: var(--paper-2);
-      border: 1.5px solid var(--line);
-      border-radius: 999px;
-      padding: 5px 10px;
+      white-space: nowrap;
     }
-    .brand { font-style: italic; font-size: 22px; }
-    .icon-btn {
-      width: 34px;
-      height: 34px;
+    .bell-btn {
+      width: 32px;
+      height: 32px;
       border-radius: 999px;
-      border: 1.5px solid var(--line);
-      background: #fffdf9;
+      border: 1px solid var(--line);
+      background: var(--card);
       color: var(--ink);
-      font-size: 15px;
+      font-size: 14px;
       cursor: pointer;
       display: grid;
       place-items: center;
     }
 
-    /* Views */
-    .view { display: none; }
-    .view.active { display: block; animation: fadeIn 0.22s ease; }
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(6px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    /* Home */
-    .couple-meta {
-      text-align: right;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      margin-bottom: 10px;
-    }
-    .couple-names { font-size: 12px; color: var(--muted); }
-    .love-days { font-size: 19px; font-weight: 800; margin-top: 2px; }
-
-    .meal-strip {
+    /* Stats */
+    .stats {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 8px;
       margin-bottom: 12px;
     }
-    .meal-chip {
-      border: 1.5px dashed var(--line);
-      background: rgba(255,255,255,0.8);
+    .stat {
+      background: var(--card);
+      border: 1px solid var(--line);
       border-radius: 16px;
-      padding: 9px 6px;
-      font-family: -apple-system, sans-serif;
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--muted);
+      padding: 10px 10px;
+      text-align: left;
+    }
+    .stat.water {
+      background: var(--water-bg);
+      border-color: #cde4f0;
       cursor: pointer;
     }
-    .meal-chip.active {
-      border-style: solid;
-      border-color: var(--accent);
-      background: var(--accent-soft);
-      color: var(--ink);
-    }
-    .meal-chip.eating::after { content: " · ⏳"; font-size: 11px; }
-    .meal-chip.done::after { content: " · ✓"; color: var(--ok); font-size: 12px; }
+    .stat-lbl { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .stat.water .stat-lbl { color: var(--water-ink); display: flex; justify-content: space-between; }
+    .stat-val { font-size: 18px; font-weight: 800; margin-top: 4px; letter-spacing: -0.02em; }
+    .stat-val small { font-size: 11px; font-weight: 600; color: var(--muted); }
+    .stat.water .stat-val small { color: var(--water-ink); }
 
-    .stage {
-      background: rgba(255,255,255,0.78);
-      border: 1.5px solid var(--line-soft);
-      border-radius: 26px;
-      padding: 18px 15px 16px;
-      text-align: center;
-      margin-bottom: 12px;
-    }
-    .q-mark { font-size: 26px; color: var(--accent); line-height: 1; margin-bottom: 6px; }
-    .doodle-wrap {
-      width: 112px;
-      height: 112px;
-      margin: 0 auto 10px;
-      border-radius: 50%;
-      border: 2px solid #8a7358;
-      background: #fffdf9;
-      display: grid;
-      place-items: center;
-      box-shadow: 0 6px 0 var(--paper-2);
-    }
-    .doodle-face {
-      font-family: -apple-system, sans-serif;
-      font-size: 25px;
-      letter-spacing: 5px;
-      color: #5c4d3c;
-    }
-    .quote {
-      font-size: 14px;
-      line-height: 1.5;
-      margin: 0 auto 8px;
-      max-width: 310px;
-    }
-    .status-line {
-      font-family: -apple-system, sans-serif;
-      font-size: 12px;
-      color: var(--muted);
-      margin-bottom: 10px;
-    }
-    .preview {
-      display: none;
-      width: 100%;
-      max-height: 205px;
-      object-fit: cover;
-      border-radius: 16px;
-      border: 1.5px solid var(--line);
-      margin-bottom: 10px;
-    }
-    .preview.show { display: block; }
-    .note-input {
-      width: 100%;
-      border: 1.5px solid var(--line);
-      background: #fffdf9;
-      border-radius: 14px;
-      padding: 10px 12px;
-      font-family: -apple-system, sans-serif;
-      font-size: 14px;
-      color: var(--ink);
-      margin-bottom: 10px;
-      outline: none;
-    }
-    .note-input:focus { border-color: var(--accent); }
-    .btn-doodle {
-      width: 100%;
-      border: 2px solid #5c4d3c;
-      border-radius: 16px;
-      padding: 13px 14px;
-      background: var(--accent-soft);
-      color: var(--ink);
-      font-family: -apple-system, sans-serif;
-      font-size: 15px;
-      font-weight: 800;
-      cursor: pointer;
-      box-shadow: 0 3px 0 #5c4d3c;
-    }
-    .btn-doodle.checkout {
-      background: var(--ok-soft);
-      border-color: var(--ok);
-      box-shadow: 0 3px 0 var(--ok);
-    }
-    .btn-doodle:active { transform: translateY(2px); box-shadow: 0 1px 0 #5c4d3c; }
-    .btn-retry {
-      display: none;
-      width: 100%;
-      margin-top: 8px;
-      border: 1.5px solid var(--line);
-      border-radius: 14px;
-      padding: 10px;
-      background: #fffdf9;
-      font-family: -apple-system, sans-serif;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .btn-retry.show { display: block; }
-    .msg {
-      margin-top: 8px;
-      font-family: -apple-system, sans-serif;
-      font-size: 12px;
-      color: var(--muted);
-      min-height: 16px;
-    }
-
-    /* Quick setup sheet */
-    .setup-card {
-      display: none;
-      background: #fffdf9;
-      border: 1.5px solid var(--line);
-      border-radius: 18px;
+    /* Composer card */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 20px;
       padding: 14px;
       margin-bottom: 12px;
-      font-family: -apple-system, sans-serif;
     }
-    .setup-card.show { display: block; }
-    .setup-card label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
-    .setup-card input {
-      width: 100%;
-      border: 1.5px solid var(--line);
-      border-radius: 10px;
-      padding: 8px 10px;
-      font-size: 13px;
-      margin-bottom: 8px;
-    }
-
-    /* Calendar (Sumlog) */
-    .cal-head { text-align: center; margin-bottom: 10px; }
-    .cal-day-big { font-size: 32px; line-height: 1.05; }
-    .cal-month {
-      font-family: -apple-system, sans-serif;
-      font-size: 11px;
-      letter-spacing: 0.16em;
-      color: var(--muted);
-      text-transform: uppercase;
-    }
-    .cal-grid {
+    .meals {
       display: grid;
-      grid-template-columns: repeat(7, 1fr);
-      border-top: 1.5px solid var(--line);
-      border-left: 1.5px solid var(--line);
-      background: rgba(255,255,255,0.8);
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-bottom: 10px;
     }
-    .cal-dow {
-      font-family: -apple-system, sans-serif;
-      font-size: 10px;
-      font-weight: 700;
-      text-align: center;
-      padding: 6px 2px;
-      color: var(--accent);
-      border-right: 1.5px solid var(--line);
-      border-bottom: 1.5px solid var(--line);
-      background: var(--paper-2);
-    }
-    .cal-cell {
-      min-height: 62px;
-      padding: 4px;
-      border-right: 1.5px solid var(--line);
-      border-bottom: 1.5px solid var(--line);
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      cursor: pointer;
-    }
-    .cal-cell.empty { background: var(--paper); cursor: default; }
-    .cal-num {
-      font-family: -apple-system, sans-serif;
-      font-size: 10px;
-      color: var(--muted);
-      align-self: flex-end;
-    }
-    .cal-cell.today .cal-num {
-      color: #fff;
-      background: var(--rose);
-      border-radius: 999px;
-      width: 18px;
-      height: 18px;
-      display: grid;
-      place-items: center;
-    }
-    .sticker { font-size: 18px; text-align: center; line-height: 1.1; }
-    .day-detail {
-      margin-top: 12px;
-      background: rgba(255,255,255,0.82);
-      border: 1.5px solid var(--line);
-      border-radius: 16px;
-      padding: 12px 14px;
-      font-family: -apple-system, sans-serif;
-      font-size: 13px;
-    }
-
-    /* Floating camera button on calendar */
-    .fab-cam {
-      position: fixed;
-      right: max(18px, calc(50% - 200px));
-      bottom: calc(74px + env(safe-area-inset-bottom));
-      width: 50px;
-      height: 50px;
-      border-radius: 999px;
-      border: 2px solid #5c4d3c;
-      background: #d8c3a5;
+    .meal-btn {
+      border: 1px solid var(--line);
+      background: var(--paper);
       color: var(--ink);
-      font-size: 21px;
-      cursor: pointer;
-      box-shadow: 0 4px 0 #5c4d3c;
-      display: none;
-      place-items: center;
-      z-index: 15;
-    }
-    .fab-cam.show { display: grid; }
-
-    /* Bottom nav */
-    .dock {
-      position: fixed;
-      left: 0; right: 0; bottom: 0;
-      background: rgba(251, 249, 245, 0.95);
-      backdrop-filter: blur(8px);
-      border-top: 1.5px solid var(--line);
-      padding: 8px 16px calc(10px + env(safe-area-inset-bottom));
-      z-index: 20;
-    }
-    .dock-inner {
-      max-width: 440px;
-      margin: 0 auto;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-    .nav-btn {
-      border: 0;
-      background: transparent;
-      color: var(--muted);
-      font-family: -apple-system, sans-serif;
-      font-size: 12px;
-      font-weight: 800;
-      padding: 7px 6px;
       border-radius: 14px;
+      padding: 8px 4px;
+      font-size: 12px;
+      font-weight: 700;
       cursor: pointer;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 2px;
+      gap: 4px;
     }
-    .nav-btn.active { color: var(--ink); background: var(--paper-2); }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: #c5bdb2; }
+    .meal-btn.done .dot { background: var(--ok); }
+    .meal-btn.eating .dot { background: var(--warn-ink); }
+    .meal-btn.active {
+      border-color: var(--rust);
+      background: var(--rust-soft);
+      color: var(--rust);
+    }
+    .meal-btn.active .dot { background: var(--rust); }
+
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 9px 11px;
+      font-size: 12px;
+      margin-bottom: 10px;
+    }
+    .badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--warn-bg);
+      color: var(--warn-ink);
+      white-space: nowrap;
+    }
+    .badge.done { background: var(--ok-soft); color: var(--ok); }
+
+    .note-input {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: var(--paper);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 13px;
+      color: var(--ink);
+      margin-bottom: 10px;
+      outline: none;
+    }
+    .note-input:focus { border-color: var(--rust); }
+
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .tag {
+      border: 1px solid var(--line);
+      background: var(--paper);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tag.active {
+      border-color: var(--rust);
+      background: var(--rust-soft);
+      color: var(--rust);
+    }
+
+    .portion-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .portions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; flex: 1; }
+    .portion-btn {
+      border: 1px solid var(--line);
+      background: var(--paper);
+      color: var(--ink);
+      border-radius: 10px;
+      padding: 6px 4px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .portion-btn.active {
+      border-color: var(--rust);
+      background: var(--rust-soft);
+      color: var(--rust);
+    }
+
+    .preview {
+      display: none;
+      width: 100%;
+      max-height: 200px;
+      object-fit: cover;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      margin-bottom: 10px;
+    }
+    .preview.show { display: block; }
+
+    .btn-cam {
+      width: 100%;
+      border: 0;
+      border-radius: 14px;
+      padding: 13px 14px;
+      background: var(--rust);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-bottom: 8px;
+    }
+    .btn-cam.checkout { background: var(--ok); }
+    .btn-lib {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 11px 14px;
+      background: var(--paper);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-retry {
+      display: none;
+      width: 100%;
+      margin-top: 8px;
+      border: 1px solid var(--rust);
+      border-radius: 12px;
+      padding: 9px;
+      background: var(--rust-soft);
+      color: var(--rust);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-retry.show { display: block; }
+    .msg { font-size: 12px; color: var(--muted); margin-top: 8px; min-height: 16px; }
+
+    /* History list */
+    .hist-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .hist-title {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+    .reset-btn {
+      border: 0;
+      background: none;
+      color: var(--muted);
+      font-size: 12px;
+      text-decoration: underline;
+      cursor: pointer;
+      padding: 0;
+    }
+    .hist-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 9px 10px;
+      margin-bottom: 8px;
+    }
+    .hist-item:last-child { margin-bottom: 0; }
+    .thumb {
+      width: 52px;
+      height: 52px;
+      border-radius: 12px;
+      object-fit: cover;
+      background: #e9e2d6;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+    }
+    .hist-meta { flex: 1; min-width: 0; }
+    .hist-top { display: flex; justify-content: space-between; gap: 6px; font-size: 13px; font-weight: 700; }
+    .hist-time { font-size: 11px; color: var(--muted); font-weight: 600; white-space: nowrap; }
+    .hist-sub {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 4px;
+      font-size: 11px;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .kcal-pill {
+      background: var(--ok-soft);
+      color: var(--ok);
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+
+    /* Secondary views */
+    .view { display: none; }
+    .view.active { display: block; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 8px; }
+    .cal-cell {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      min-height: 48px;
+      padding: 4px;
+      font-size: 11px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .cal-cell.full { border-color: var(--ok); background: var(--ok-soft); }
+    .album-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .album-card {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      overflow: hidden;
+      font-size: 11px;
+    }
+    .album-card img { width: 100%; height: 118px; object-fit: cover; display: block; }
+    .album-card .cap { padding: 6px 8px; }
+
+    /* Webhook modal */
+    .webhook-box {
+      display: none;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .webhook-box.show { display: block; }
+    .webhook-box input {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 12px;
+      margin-bottom: 8px;
+    }
+
+    /* Bottom tabs */
+    .tabbar {
+      position: sticky;
+      bottom: 0;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      background: var(--card);
+      border-top: 1px solid var(--line);
+      padding: 8px 8px calc(10px + env(safe-area-inset-bottom));
+    }
+    .tab-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      border-radius: 14px;
+      padding: 7px 4px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+    .tab-btn.active { background: var(--rust-soft); color: var(--rust); }
   </style>
 </head>
 <body>
-  <div class="app">
-    <!-- TAB 1: TRANG CHỦ -->
-    <section class="view active" id="viewHome">
-      <div class="topbar">
-        <div class="pill" id="streakPill">🔥 0d · 0/3</div>
-        <div class="brand">SumMeal</div>
-        <button class="icon-btn" id="toggleSetupBtn" title="Cài đặt nhanh" type="button">⚙</button>
-      </div>
+  <div class="frame">
+    <div class="frame-caption">Nhật Ký Ăn Cơm — Hôm Nay</div>
+    <div class="sheet">
+      <div class="content">
+        <header class="head">
+          <div>
+            <h1>Nhật Ký<br />Ăn Cơm</h1>
+            <p class="date-sub" id="dateSub"></p>
+          </div>
+          <div class="head-actions">
+            <div class="streak-chip" id="streakChip">🔥 0 ngày</div>
+            <button class="bell-btn" id="webhookBtn" title="Cấu hình Discord Webhook" type="button">🔔</button>
+          </div>
+        </header>
 
-      <div class="setup-card" id="setupCard">
-        <label for="coupleInput">Tên hai người</label>
-        <input id="coupleInput" type="text" placeholder="VD: Quốc & Em" />
-        <label for="startDateInput">Ngày bắt đầu yêu</label>
-        <input id="startDateInput" type="date" />
-        <label for="webhookInput">Discord Webhook URL</label>
-        <input id="webhookInput" type="url" placeholder="https://discord.com/api/webhooks/..." />
-        <button class="btn-doodle" id="saveSetupBtn" type="button">Lưu cài đặt</button>
-      </div>
-
-      <div class="couple-meta">
-        <div class="couple-names" id="coupleLabel">♥ Quốc & Em</div>
-        <div class="love-days" id="loveDaysText">1 ngày bên nhau</div>
-      </div>
-
-      <div class="meal-strip" id="mealStrip">
-        <button class="meal-chip active" data-meal="Sáng" type="button">Sáng</button>
-        <button class="meal-chip" data-meal="Trưa" type="button">Trưa</button>
-        <button class="meal-chip" data-meal="Tối" type="button">Tối</button>
-      </div>
-
-      <div class="stage">
-        <div class="q-mark" id="stageMark">?</div>
-        <div class="doodle-wrap">
-          <div class="doodle-face" id="doodleFace">• ‿ •</div>
+        <div class="webhook-box" id="webhookBox">
+          <input id="webhookInput" type="url" placeholder="Dán Discord Webhook URL vào đây..." />
+          <button class="btn-lib" id="saveWebhookBtn" type="button">Lưu Webhook</button>
         </div>
-        <p class="quote" id="quoteText">Nhớ chụp một tấm check-in để mình biết bạn đã ăn đúng giờ nha.</p>
-        <div class="status-line" id="statusLine">Bữa Sáng · Chưa check-in</div>
 
-        <img class="preview" id="previewImg" alt="Ảnh bữa ăn" />
-        <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden />
+        <section class="stats">
+          <div class="stat">
+            <div class="stat-lbl">Bữa chính</div>
+            <div class="stat-val" id="mainMealsStat">0/3 <small>đã ghi</small></div>
+          </div>
+          <div class="stat">
+            <div class="stat-lbl">Năng lượng</div>
+            <div class="stat-val" id="kcalStat">0 <small>kcal</small></div>
+          </div>
+          <div class="stat water" id="waterBtn" title="Bấm để thêm +250ml">
+            <div class="stat-lbl"><span>Nước</span><span>💧</span></div>
+            <div class="stat-val" id="waterStat">0L <small>+250ml</small></div>
+          </div>
+        </section>
 
-        <input class="note-input" id="noteInput" type="text" placeholder="Ghi chú món ăn (VD: cơm gà, ít cay...)" maxlength="120" />
-        <button class="btn-doodle" id="primaryBtn" type="button">Chụp Check-in Camera Sau</button>
-        <button class="btn-retry" id="retryBtn" type="button">Gửi lại lên Discord</button>
-        <div class="msg" id="msgBox"></div>
+        <!-- TAB 1: HÔM NAY -->
+        <section class="view active" id="viewToday">
+          <div class="card">
+            <div class="meals" id="mealTabs">
+              <button class="meal-btn active" data-meal="Sáng" type="button"><span class="dot"></span>Sáng</button>
+              <button class="meal-btn" data-meal="Trưa" type="button"><span class="dot"></span>Trưa</button>
+              <button class="meal-btn" data-meal="Tối" type="button"><span class="dot"></span>Tối</button>
+              <button class="meal-btn" data-meal="Phụ" type="button"><span class="dot"></span>Phụ</button>
+            </div>
+
+            <div class="status-bar">
+              <span id="statusText">Bữa Sáng: Chưa check-in</span>
+              <span class="badge" id="statusBadge">Pending</span>
+            </div>
+
+            <input class="note-input" id="noteInput" type="text" placeholder="Ghi chú nhanh (VD: cơm gà, ít cay...)" maxlength="120" />
+
+            <div class="tags" id="tagRow">
+              <button class="tag" data-tag="Cơm nhà" type="button">Cơm nhà</button>
+              <button class="tag" data-tag="Ít cay" type="button">Ít cay</button>
+              <button class="tag" data-tag="Nhiều rau" type="button">Nhiều rau</button>
+              <button class="tag" data-tag="Ăn ngoài" type="button">Ăn ngoài</button>
+            </div>
+
+            <div class="portion-row">
+              <span>Khẩu phần:</span>
+              <div class="portions" id="portionRow">
+                <button class="portion-btn" data-kcal="350" type="button">Nhẹ ~350</button>
+                <button class="portion-btn active" data-kcal="550" type="button">Vừa ~550</button>
+                <button class="portion-btn" data-kcal="750" type="button">No ~750</button>
+              </div>
+            </div>
+
+            <img class="preview" id="previewImg" alt="Ảnh bữa ăn" />
+            <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden />
+            <input id="galleryInput" type="file" accept="image/*" hidden />
+
+            <button class="btn-cam" id="cameraBtn" type="button">📷 Chụp Check-in Camera Sau</button>
+            <button class="btn-lib" id="galleryBtn" type="button">🖼 Chọn ảnh từ thư viện</button>
+            <button class="btn-retry" id="retryBtn" type="button">Gửi lại lên Discord</button>
+            <div class="msg" id="msgBox"></div>
+          </div>
+
+          <div class="card">
+            <div class="hist-head">
+              <span class="hist-title">Lịch sử hôm nay</span>
+              <button class="reset-btn" id="resetTodayBtn" type="button">Reset ngày</button>
+            </div>
+            <div id="todayHistory"></div>
+          </div>
+        </section>
+
+        <!-- TAB 2: LỊCH & CHUỖI -->
+        <section class="view" id="viewCalendar">
+          <div class="card">
+            <div class="hist-title" style="margin-bottom:8px;">Lịch bữa tháng này</div>
+            <div class="cal-grid" id="calGrid"></div>
+          </div>
+        </section>
+
+        <!-- TAB 3: ALBUM MÓN -->
+        <section class="view" id="viewAlbum">
+          <div class="card">
+            <div class="hist-title" style="margin-bottom:10px;">Album món đã chụp</div>
+            <div class="album-grid" id="albumGrid"></div>
+          </div>
+        </section>
+
+        <!-- TAB 4: THỐNG KÊ -->
+        <section class="view" id="viewStats">
+          <div class="card" id="statsCard"></div>
+        </section>
       </div>
-    </section>
 
-    <!-- TAB 2: LỊCH BỮA -->
-    <section class="view" id="viewCalendar">
-      <div class="topbar">
-        <div class="pill" id="monthSummaryPill">0/3 hôm nay</div>
-        <div class="brand">Sumlog</div>
-        <button class="icon-btn" id="resetTodayBtn" title="Reset hôm nay" type="button">↺</button>
-      </div>
-
-      <div class="cal-head">
-        <div class="cal-day-big" id="calDayBig">30</div>
-        <div class="cal-month" id="calMonthLabel">DECEMBER</div>
-      </div>
-
-      <div class="cal-grid" id="calGrid"></div>
-      <div class="day-detail" id="dayDetail">Bấm vào một ngày để xem giờ vào/ra và ghi chú.</div>
-    </section>
-  </div>
-
-  <button class="fab-cam" id="fabCam" title="Check-in nhanh" type="button">📷</button>
-
-  <nav class="dock">
-    <div class="dock-inner">
-      <button class="nav-btn active" data-view="viewHome" type="button">
-        <span>♡</span>
-        <span>Trang chủ</span>
-      </button>
-      <button class="nav-btn" data-view="viewCalendar" type="button">
-        <span>🗓</span>
-        <span>Lịch bữa</span>
-      </button>
+      <nav class="tabbar">
+        <button class="tab-btn active" data-view="viewToday" type="button"><span>📅</span><span>Hôm nay</span></button>
+        <button class="tab-btn" data-view="viewCalendar" type="button"><span>🗓</span><span>Lịch & Chuỗi</span></button>
+        <button class="tab-btn" data-view="viewAlbum" type="button"><span>🖼</span><span>Album Món</span></button>
+        <button class="tab-btn" data-view="viewStats" type="button"><span>📈</span><span>Thống kê</span></button>
+      </nav>
     </div>
-  </nav>
+  </div>
 
   <script src="app.js"></script>
 </body>
