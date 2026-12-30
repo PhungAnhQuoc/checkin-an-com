@@ -1,10 +1,10 @@
 {
-  "name": "Check-in Ăn Cơm",
+  "name": "Nhật Ký Ăn Cơm",
   "short_name": "Ăn Cơm",
-  "description": "App nhắc và check-in/check-out bữa ăn hằng ngày",
-  "start_url": "./index.html",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#fff8f1",
-  "theme_color": "#ff7a45",
-  "orientation": "portrait"
+  "background_color": "#f7f3ed",
+  "theme_color": "#f7f3ed",
+  "icons": []
 }
