@@ -1,11 +1,32 @@
 const DEFAULT_WEBHOOK = "https://discord.com/api/webhooks/1587751509381091423/XbbqrWfOL4CJsla76VT57LxCd68QRCZJCuVGYQhXuWcUzppchlogTydH7GtUFyfts1FH";
-const STORAGE_KEY = "summeal_pet_embed_v1";
+const STORAGE_KEY = "summeal_pet_love_v1";
 const MEALS = ["Sáng", "Trưa", "Tối"];
+
+const LOVE_PRESETS = [
+  "Ăn ngon miệng nha ♡",
+  "Nhớ ăn hết bát đó!",
+  "Giỏi quá, đủ bữa rồi nè",
+  "Bận mấy cũng đừng bỏ bữa"
+];
+
+const PRAISE_NOTES = [
+  "Hôm nay ăn đủ 3 bữa luôn, đỉnh thật sự!",
+  "Ngoan xuất sắc, giữ vững streak nha ♡",
+  "Ăn đúng giờ thế này là yên tâm rồi."
+];
+
+const LOVE_CARDS = [
+  "Anh thích cách em luôn nhớ chụp cơm cho anh yên tâm.",
+  "Ăn xong nhớ nghỉ ngơi 10 phút rồi hẵng làm tiếp nha.",
+  "Hôm nay ăn đủ bữa là xứng đáng được thưởng 1 ly trà sữa.",
+  "Dù bận tới đâu vẫn muốn thấy em ăn ngon miệng."
+];
 
 let currentMeal = "Sáng";
 let captureMode = "checkin"; // "checkin" | "checkout"
 let selectedDateKey = todayKey();
 let lastFailedJob = null;
+let loveCardIndex = 0;
 
 const viewHome = document.getElementById("viewHome");
 const viewCalendar = document.getElementById("viewCalendar");
@@ -31,6 +52,11 @@ const beforeCap = document.getElementById("beforeCap");
 const afterCap = document.getElementById("afterCap");
 const cameraInput = document.getElementById("cameraInput");
 const noteInput = document.getElementById("noteInput");
+const lovePresetsEl = document.getElementById("lovePresets");
+const loveInputEl = document.getElementById("loveInput");
+const remindMealBtn = document.getElementById("remindMealBtn");
+const loveCardStage = document.getElementById("loveCardStage");
+const loveReplyBtn = document.getElementById("loveReplyBtn");
 const primaryBtn = document.getElementById("primaryBtn");
 const retryBtn = document.getElementById("retryBtn");
 const msgBox = document.getElementById("msgBox");
@@ -55,6 +81,7 @@ function loadState() {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY));
     return {
       days: raw?.days || {},
+      lastLoveNote: raw?.lastLoveNote || "",
       settings: {
         couple: raw?.settings?.couple || "Quốc & Em",
         startDate: raw?.settings?.startDate || todayKey(),
@@ -64,6 +91,7 @@ function loadState() {
   } catch {
     return {
       days: {},
+      lastLoveNote: "",
       settings: { couple: "Quốc & Em", startDate: todayKey(), webhook: DEFAULT_WEBHOOK }
     };
   }
@@ -125,6 +153,28 @@ function setPetMood(mode) {
   }
 }
 
+function renderLovePresets() {
+  if (!lovePresetsEl) return;
+  lovePresetsEl.innerHTML = LOVE_PRESETS.map(
+    (txt) => `<button class="meal-chip" data-love="${txt}" type="button" style="flex:0 0 auto;padding:6px 10px;font-size:11px;">${txt}</button>`
+  ).join("");
+}
+
+function renderLoveCard(customText = null, from = null) {
+  const quoteEl = document.getElementById("loveQuoteText");
+  const fromEl = document.getElementById("loveFromLabel");
+  const timeEl = document.getElementById("loveTimeLabel");
+  if (!quoteEl) return;
+
+  const state = loadState();
+  const sender = from || state.settings.couple.split("&")[0].trim().toUpperCase() || "ANH";
+  const text = customText || state.lastLoveNote || LOVE_CARDS[loveCardIndex % LOVE_CARDS.length];
+
+  quoteEl.textContent = text;
+  if (fromEl) fromEl.textContent = `FROM ${sender}`;
+  if (timeEl) timeEl.textContent = formatHM();
+}
+
 async function compressImage(file, maxWidth = 960, quality = 0.78) {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, maxWidth / bitmap.width);
@@ -165,9 +215,7 @@ async function postWebhook({
     { name: "Món ăn", value: meal || "Bữa ăn", inline: true },
     { name: "Thời gian", value: timeLabel || formatHM(), inline: true }
   ];
-  if (note) {
-    fields.push({ name: "Ghi chú", value: note, inline: false });
-  }
+  if (note) fields.push({ name: "Ghi chú", value: note, inline: false });
 
   const embed = {
     author: { name: "EAT WITH LOVE" },
@@ -178,30 +226,23 @@ async function postWebhook({
     footer: { text: footerText || "Một lời nhắc nhỏ: Nhớ ăn uống đầy đủ nhé! ♡" },
     timestamp: new Date().toISOString()
   };
+  if (blob) embed.image = { url: `attachment://${filename}` };
 
-  if (blob) {
-    embed.image = { url: `attachment://${filename}` };
-  }
-
-  const payload = {
-    username: "EAT WITH LOVE",
-    embeds: [embed]
-  };
+  const payload = { username: "EAT WITH LOVE", embeds: [embed] };
 
   try {
-    let res;
-    if (blob) {
-      const form = new FormData();
-      form.append("payload_json", JSON.stringify(payload));
-      form.append("file", blob, filename);
-      res = await fetch(webhook, { method: "POST", body: form });
-    } else {
-      res = await fetch(webhook, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-    }
+    const res = blob
+      ? await (() => {
+          const form = new FormData();
+          form.append("payload_json", JSON.stringify(payload));
+          form.append("file", blob, filename);
+          return fetch(webhook, { method: "POST", body: form });
+        })()
+      : await fetch(webhook, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     lastFailedJob = null;
     retryBtn.classList.remove("show");
@@ -344,6 +385,67 @@ petSvg.addEventListener("click", () => {
   msgBox.textContent = "Bé vừa vẫy tai chào bạn ♡";
 });
 
+lovePresetsEl?.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-love]");
+  if (!btn || !loveInputEl) return;
+  loveInputEl.value = btn.dataset.love;
+  renderLoveCard(btn.dataset.love);
+  hopPet();
+});
+
+loveCardStage?.addEventListener("click", (e) => {
+  if (e.target.closest("#loveReplyBtn")) return;
+  const state = loadState();
+  state.lastLoveNote = "";
+  saveState(state);
+  loveCardIndex++;
+  renderLoveCard();
+  hopPet();
+});
+
+loveReplyBtn?.addEventListener("click", async () => {
+  const note = loveInputEl?.value.trim() || document.getElementById("loveQuoteText")?.textContent || "";
+  const ok = await postWebhook({
+    title: "💌 Tin nhắn yêu thương",
+    description: `${loadState().settings.couple} · Bữa ${currentMeal}\n> ${note}`,
+    meal: "Love Note",
+    note,
+    timeLabel: formatHM(),
+    footerText: "EAT WITH LOVE · Thẻ lời nhắn",
+    color: 0xe86b5c
+  });
+  if (ok) {
+    const state = loadState();
+    state.lastLoveNote = note;
+    saveState(state);
+    renderLoveCard(note);
+    hopPet();
+    msgBox.textContent = "Đã gửi thẻ lời nhắn lên Discord.";
+  }
+});
+
+remindMealBtn?.addEventListener("click", async () => {
+  const custom = loveInputEl?.value.trim();
+  const message = custom || "Tới giờ ăn rồi đó, chụp check-in cho anh xem nha ♡";
+  const ok = await postWebhook({
+    title: "Lời nhắc ăn cơm!",
+    description: `${loadState().settings.couple} · Bữa ${currentMeal}\n${message}`,
+    meal: `Nhắc bữa ${currentMeal}`,
+    note: message,
+    timeLabel: formatHM(),
+    footerText: "Tin nhắn yêu thương · EAT WITH LOVE",
+    color: 0xb88c5a
+  });
+  if (ok) {
+    const state = loadState();
+    state.lastLoveNote = message;
+    saveState(state);
+    renderLoveCard(message);
+    hopPet();
+    msgBox.textContent = "Đã gửi lời nhắc ăn cơm lên Discord.";
+  }
+});
+
 document.querySelectorAll(".nav-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     const target = btn.dataset.view;
@@ -381,6 +483,7 @@ document.getElementById("saveSetupBtn").addEventListener("click", () => {
   setupCard.classList.remove("show");
   msgBox.textContent = "Đã lưu cài đặt.";
   renderHome();
+  renderLoveCard();
 });
 
 mealStrip.addEventListener("click", (e) => {
@@ -428,6 +531,7 @@ cameraInput.addEventListener("change", async () => {
   state.days[key] = state.days[key] || {};
   const now = new Date();
   const meal = currentMeal;
+  const loveNote = loveInputEl?.value.trim() || "";
 
   if (captureMode === "checkout" && state.days[key][meal]?.checkinAt) {
     const entry = state.days[key][meal];
@@ -436,22 +540,35 @@ cameraInput.addEventListener("change", async () => {
     entry.checkoutTime = formatHM(now);
     entry.minutes = minutes;
     entry.checkoutThumb = thumb;
+
+    const doneCount = MEALS.filter((m) => state.days[key][m]?.checkoutAt).length;
+    const praise = doneCount === MEALS.length
+      ? PRAISE_NOTES[Math.floor(Math.random() * PRAISE_NOTES.length)]
+      : "";
+
+    if (loveNote) state.lastLoveNote = loveNote;
+    else if (praise) state.lastLoveNote = praise;
+
     saveState(state);
     hopPet();
     renderHome();
+    renderLoveCard();
 
     const ok = await postWebhook({
       title: "Đã hoàn thành bữa ăn!",
-      description: `Hôm nay · Bữa ${meal}\nĂn hết **${minutes} phút** ♡`,
+      description: `Hôm nay · Bữa ${meal}\nĂn hết **${minutes} phút** ♡${praise ? `\n✨ ${praise}` : ""}`,
       meal: entry.note ? `${meal} · ${entry.note}` : meal,
-      note: `Từ ${entry.checkinTime} đến ${entry.checkoutTime}`,
+      note: loveNote || (entry.checkinTime ? `Từ ${entry.checkinTime} đến ${entry.checkoutTime}` : ""),
       timeLabel: entry.checkoutTime,
-      footerText: "Một lời nhắc nhỏ: Nghỉ ngơi nhẹ sau bữa nhé! ♡",
+      footerText: praise || "Một lời nhắc nhỏ: Nghỉ ngơi nhẹ sau bữa nhé! ♡",
       color: 0x267a54,
       blob,
       filename: `checkout-${Date.now()}.jpg`
     });
-    if (ok) msgBox.textContent = `Đã gửi ảnh check-out bữa ${meal} (${minutes} phút).`;
+    if (ok) {
+      if (loveInputEl) loveInputEl.value = "";
+      msgBox.textContent = `Đã gửi ảnh check-out bữa ${meal} (${minutes} phút).`;
+    }
     return;
   }
 
@@ -467,23 +584,29 @@ cameraInput.addEventListener("change", async () => {
     minutes: null,
     note
   };
+  if (loveNote) state.lastLoveNote = loveNote;
   saveState(state);
+
   noteInput.value = "";
   hopPet();
   renderHome();
+  renderLoveCard();
 
   const ok = await postWebhook({
     title: "Thông báo bữa ăn mới!",
-    description: `Hôm nay · Bữa ${meal}\nEm vừa check-in bữa ${meal} ♡`,
+    description: `Hôm nay · Bữa ${meal}\nEm vừa check-in bữa ${meal} ♡${loveNote ? `\n💌 ${loveNote}` : ""}`,
     meal: note || `Bữa ${meal}`,
-    note: note ? `Ghi chú: ${note}` : "",
+    note: [note ? `Ghi chú: ${note}` : "", loveNote ? `Lời nhắn: ${loveNote}` : ""].filter(Boolean).join(" · "),
     timeLabel: checkinTime,
     footerText: "Một lời nhắc nhỏ: Nhớ chụp lại khi ăn xong nhé! ♡",
     color: 0xd95d39,
     blob,
     filename: `checkin-${Date.now()}.jpg`
   });
-  if (ok) msgBox.textContent = `Đã gửi check-in bữa ${meal}. Xong bấm nút xanh để chụp lại!`;
+  if (ok) {
+    if (loveInputEl) loveInputEl.value = "";
+    msgBox.textContent = `Đã gửi check-in bữa ${meal}. Xong bấm nút xanh để chụp lại!`;
+  }
 });
 
 retryBtn.addEventListener("click", async () => {
@@ -492,4 +615,6 @@ retryBtn.addEventListener("click", async () => {
   if (ok) msgBox.textContent = "Đã gửi lại lên Discord.";
 });
 
+renderLovePresets();
+renderLoveCard();
 renderHome();
