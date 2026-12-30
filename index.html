@@ -20,6 +20,8 @@
       --accent-soft: #fff0ea;
       --ok: #1f7a52;
       --ok-soft: #e7f6ee;
+      --warn: #9a5b13;
+      --warn-soft: #fff4e2;
     }
     * { box-sizing: border-box; }
     body {
@@ -87,11 +89,13 @@
       border-radius: 50%;
       background: #cfc7bc;
     }
+    .meal-btn.eating .dot { background: var(--warn); }
     .meal-btn.done .dot { background: var(--ok); }
     .status-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
       background: var(--bg);
       border-radius: 12px;
       padding: 10px 12px;
@@ -105,7 +109,9 @@
       font-size: 12px;
       background: #ece6dd;
       color: var(--muted);
+      white-space: nowrap;
     }
+    .badge.eating { background: var(--warn-soft); color: var(--warn); }
     .badge.done { background: var(--ok-soft); color: var(--ok); }
     .note {
       width: 100%;
@@ -138,6 +144,7 @@
       cursor: pointer;
     }
     .btn-primary { background: var(--accent); color: #fff; }
+    .btn-checkout { background: var(--ok); color: #fff; }
     .btn-secondary {
       background: var(--bg);
       color: var(--ink);
@@ -163,6 +170,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
       padding: 9px 0;
       border-top: 1px solid var(--line);
       font-size: 13px;
@@ -207,7 +215,7 @@
       <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden />
 
       <div class="actions">
-        <button class="btn btn-primary" id="captureBtn" type="button">Chụp Check-in Camera Sau</button>
+        <button class="btn btn-primary" id="primaryBtn" type="button">Chụp Check-in Camera Sau</button>
         <button class="btn btn-secondary" id="retryBtn" type="button">Gửi lại lên Discord</button>
       </div>
       <div class="msg" id="msgBox"></div>
