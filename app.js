@@ -1,5 +1,3 @@
-import { createPairSync } from "./sync.js";
-
 const DEFAULT_WEBHOOK = "https://discord.com/api/webhooks/1587751509381091423/XbbqrWfOL4CJsla76VT57LxCd68QRCZJCuVGYQhXuWcUzppchlogTydH7GtUFyfts1FH";
 const STORAGE_KEY = "summeal_pet_love_v2";
 const MEALS = ["Sáng", "Trưa", "Tối"];
@@ -32,22 +30,15 @@ let calMonth = new Date().getMonth();
 let historyFilter = "all";
 let lastFailedJob = null;
 let loveCardIndex = 0;
-let pairSync = null;
-let chatMessages = [];
 
 const viewHome = document.getElementById("viewHome");
 const viewCalendar = document.getElementById("viewCalendar");
-const viewChat = document.getElementById("viewChat");
 const fabCam = document.getElementById("fabCam");
 const setupCard = document.getElementById("setupCard");
 const coupleInput = document.getElementById("coupleInput");
 const authorSelect = document.getElementById("authorSelect");
 const startDateInput = document.getElementById("startDateInput");
 const webhookInput = document.getElementById("webhookInput");
-const supabaseUrlInput = document.getElementById("supabaseUrlInput");
-const supabaseKeyInput = document.getElementById("supabaseKeyInput");
-const roomCodeInput = document.getElementById("roomCodeInput");
-const syncStatusBadge = document.getElementById("syncStatusBadge");
 const coupleLabel = document.getElementById("coupleLabel");
 const loveDaysText = document.getElementById("loveDaysText");
 const streakPill = document.getElementById("streakPill");
@@ -79,10 +70,6 @@ const calDayBig = document.getElementById("calDayBig");
 const calMonthLabel = document.getElementById("calMonthLabel");
 const calGrid = document.getElementById("calGrid");
 const dayDetail = document.getElementById("dayDetail");
-const chatRoomPill = document.getElementById("chatRoomPill");
-const chatList = document.getElementById("chatList");
-const chatForm = document.getElementById("chatForm");
-const chatInput = document.getElementById("chatInput");
 
 function todayKey(offsetDays = 0) {
   const d = new Date();
@@ -92,6 +79,15 @@ function todayKey(offsetDays = 0) {
 
 function formatHM(date = new Date()) {
   return date.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
 }
 
 function loadState() {
@@ -104,141 +100,20 @@ function loadState() {
         couple: raw?.settings?.couple || "Quốc & Em",
         author: raw?.settings?.author || "partner",
         startDate: raw?.settings?.startDate || todayKey(),
-        webhook: raw?.settings?.webhook || DEFAULT_WEBHOOK,
-        supabaseUrl: raw?.settings?.supabaseUrl || "",
-        supabaseKey: raw?.settings?.supabaseKey || "",
-        roomCode: raw?.settings?.roomCode || ""
+        webhook: raw?.settings?.webhook || DEFAULT_WEBHOOK
       }
     };
   } catch {
     return {
       days: {},
       lastLoveNote: "",
-      settings: {
-        couple: "Quốc & Em",
-        author: "partner",
-        startDate: todayKey(),
-        webhook: DEFAULT_WEBHOOK,
-        supabaseUrl: "",
-        supabaseKey: "",
-        roomCode: ""
-      }
+      settings: { couple: "Quốc & Em", author: "partner", startDate: todayKey(), webhook: DEFAULT_WEBHOOK }
     };
   }
 }
 
 function saveState(state) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-}
-
-function setSyncBadge(status, detail = "") {
-  if (!syncStatusBadge) return;
-  syncStatusBadge.classList.remove("online", "error");
-  if (status === "online") {
-    syncStatusBadge.classList.add("online");
-    syncStatusBadge.textContent = "Đã kết nối";
-  } else if (status === "error") {
-    syncStatusBadge.classList.add("error");
-    syncStatusBadge.textContent = detail ? "Lỗi sync" : "Mất kết nối";
-  } else {
-    syncStatusBadge.textContent = "Chưa bật";
-  }
-}
-
-function initPairSync() {
-  pairSync?.unsubscribe?.();
-  pairSync = null;
-
-  const { supabaseUrl, supabaseKey, roomCode } = loadState().settings;
-  chatRoomPill.textContent = roomCode ? `#${roomCode}` : "Chưa có phòng";
-
-  if (!supabaseUrl || !supabaseKey || !roomCode) {
-    setSyncBadge("off");
-    renderChat();
-    return;
-  }
-
-  pairSync = createPairSync({
-    url: supabaseUrl,
-    anonKey: supabaseKey,
-    roomCode,
-    onStatus: setSyncBadge,
-    onMessage: (evt) => {
-      if (evt.type === "init") {
-        chatMessages = evt.items || [];
-      } else if (evt.type === "insert" && evt.item) {
-        if (!chatMessages.some((m) => m.id === evt.item.id)) {
-          chatMessages.push(evt.item);
-        }
-      }
-      renderChat();
-    },
-    onMealSync: (evt) => {
-      const state = loadState();
-      const items = evt.type === "init" ? evt.items : [evt.item];
-      let changed = false;
-
-      for (const row of items || []) {
-        if (!row?.date_key || !row?.meal || !row?.payload) continue;
-        state.days[row.date_key] = state.days[row.date_key] || {};
-        state.days[row.date_key][row.meal] = {
-          ...row.payload,
-          author: row.author || row.payload.author || "partner"
-        };
-        changed = true;
-      }
-
-      if (changed) {
-        saveState(state);
-        renderHome();
-        if (viewCalendar.classList.contains("active")) renderCalendar();
-      }
-    }
-  });
-
-  pairSync.loadInitial();
-}
-
-function escapeHtml(str) {
-  return String(str)
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
-
-function renderChat() {
-  const state = loadState();
-  const { supabaseUrl, supabaseKey, roomCode, author, couple } = state.settings;
-  if (!supabaseUrl || !supabaseKey || !roomCode) {
-    chatList.innerHTML = `<div class="chat-empty">Mở <b>⚙</b> trên Trang chủ để nhập Supabase URL, Anon Key và Mã phòng đôi để bật chat realtime.</div>`;
-    return;
-  }
-  if (!chatMessages.length) {
-    chatList.innerHTML = `<div class="chat-empty">Chưa có tin nhắn nào trong phòng <b>${escapeHtml(roomCode)}</b>.<br/>Gửi câu đầu tiên đi!</div>`;
-    return;
-  }
-
-  const parts = couple.split("&").map((s) => s.trim());
-  const meName = parts[0] || "Anh";
-  const partnerName = parts[1] || "Em";
-
-  chatList.innerHTML = chatMessages
-    .map((m) => {
-      const isMine = m.sender === author;
-      const senderLabel = m.sender === "me" ? meName : partnerName;
-      const timeLabel = m.created_at ? formatHM(new Date(m.created_at)) : "";
-      const mealTag = m.meal_ref ? ` · ${escapeHtml(m.meal_ref)}` : "";
-      return `
-        <div class="chat-bubble ${isMine ? "mine" : "theirs"}">
-          <div>${escapeHtml(m.text)}</div>
-          <div class="chat-meta"><span>${escapeHtml(senderLabel)}${mealTag}</span><span>${timeLabel}</span></div>
-        </div>
-      `;
-    })
-    .join("");
-  chatList.scrollTop = chatList.scrollHeight;
 }
 
 function calcLoveDays(startDate) {
@@ -347,7 +222,10 @@ async function postWebhook({
   filename = "meal.jpg"
 }) {
   const webhook = loadState().settings.webhook;
-  if (!webhook || webhook.includes("DAN_WEBHOOK")) return false;
+  if (!webhook || webhook.includes("DAN_WEBHOOK")) {
+    msgBox.textContent = "Bấm ⚙ ở góc phải để dán Discord Webhook URL.";
+    return false;
+  }
 
   const fields = [
     { name: "Món ăn", value: meal || "Bữa ăn", inline: true },
@@ -412,13 +290,11 @@ function renderHome() {
   });
 
   const entry = dayData[currentMeal];
-  const beforeSrc = entry?.checkinUrl || entry?.checkinThumb || "";
-  const afterSrc = entry?.checkoutUrl || entry?.checkoutThumb || "";
-  if (beforeSrc || afterSrc) {
+  if (entry?.checkinThumb || entry?.checkoutThumb) {
     photoPair.classList.add("show");
-    beforeImg.src = beforeSrc;
+    beforeImg.src = entry.checkinThumb || "";
     beforeCap.textContent = entry.checkinTime ? `Trước · ${entry.checkinTime}` : "Trước khi ăn";
-    afterImg.src = afterSrc;
+    afterImg.src = entry.checkoutThumb || "";
     afterCap.textContent = entry.checkoutTime ? `Sau · ${entry.checkoutTime}` : "Chờ chụp lúc xong";
   } else {
     photoPair.classList.remove("show");
@@ -493,8 +369,8 @@ function renderCalendar() {
     const missedCount = getMissedMealsCount(key, dayData);
     if (missedCount > 0) missedDaysCount++;
 
-    const latest = [...filtered].reverse().find((x) => x.entry.checkoutUrl || x.entry.checkinUrl || x.entry.checkoutThumb || x.entry.checkinThumb)?.entry;
-    const imgSrc = latest?.checkoutUrl || latest?.checkinUrl || latest?.checkoutThumb || latest?.checkinThumb || "";
+    const latest = [...filtered].reverse().find((x) => x.entry.checkoutThumb || x.entry.checkinThumb)?.entry;
+    const imgSrc = latest?.checkoutThumb || latest?.checkinThumb || "";
     const isSelected = key === selectedDateKey ? "selected" : "";
     const isMissed = missedCount > 0 ? "missed" : "";
 
@@ -547,10 +423,7 @@ function renderDayDetail(key) {
     .map(({ meal, entry }) => {
       const isMe = (entry.author || "partner") === "me";
       const whoLabel = isMe ? meName : partnerName;
-      const imgs = [
-        entry.checkinUrl || entry.checkinThumb,
-        entry.checkoutUrl || entry.checkoutThumb
-      ].filter(Boolean);
+      const imgs = [entry.checkinThumb, entry.checkoutThumb].filter(Boolean);
       const timeRange = entry.checkoutTime
         ? `${entry.checkinTime}–${entry.checkoutTime} (${entry.minutes}p)`
         : `${entry.checkinTime} · Đang ăn`;
@@ -594,14 +467,14 @@ function ensureSetupTestButton() {
   btn.addEventListener("click", async () => {
     const ok = await postWebhook({
       title: "Thông báo bữa ăn mới!",
-      description: "Hôm nay · Bữa trưa\nTest kết nối webhook từ SumMeal ♡",
+      description: "Hôm nay · Bữa trưa\nEm vừa check-in bữa trưa ♡",
       meal: "Cơm gà",
-      note: "Test webhook",
+      note: "Test kết nối webhook từ SumMeal",
       timeLabel: formatHM(),
       footerText: "Một lời nhắc nhỏ: Nhớ ăn uống đầy đủ nhé! ♡",
       color: 0xd95d39
     });
-    msgBox.textContent = ok ? "Đã gửi Embed test lên Discord." : "Chưa có Webhook URL hoặc gửi lỗi.";
+    if (ok) msgBox.textContent = "Đã gửi Embed test lên Discord.";
   });
   setupCard.appendChild(btn);
 }
@@ -631,71 +504,45 @@ loveCardStage?.addEventListener("click", (e) => {
 
 loveReplyBtn?.addEventListener("click", async () => {
   const note = loveInputEl?.value.trim() || document.getElementById("loveQuoteText")?.textContent || "";
-  const state = loadState();
-  if (pairSync) {
-    try {
-      await pairSync.sendMessage(state.settings.author, note, `Love Note`);
-    } catch {}
-  }
   const ok = await postWebhook({
     title: "💌 Tin nhắn yêu thương",
-    description: `${state.settings.couple} · Bữa ${currentMeal}\n> ${note}`,
+    description: `${loadState().settings.couple} · Bữa ${currentMeal}\n> ${note}`,
     meal: "Love Note",
     note,
     timeLabel: formatHM(),
     footerText: "EAT WITH LOVE · Thẻ lời nhắn",
     color: 0xe86b5c
   });
-  state.lastLoveNote = note;
-  saveState(state);
-  renderLoveCard(note);
-  hopPet();
-  msgBox.textContent = pairSync || ok ? "Đã gửi thẻ lời nhắn." : "Đã lưu cục bộ (chưa bật Supabase/Discord).";
+  if (ok) {
+    const state = loadState();
+    state.lastLoveNote = note;
+    saveState(state);
+    renderLoveCard(note);
+    hopPet();
+    msgBox.textContent = "Đã gửi thẻ lời nhắn lên Discord.";
+  }
 });
 
 remindMealBtn?.addEventListener("click", async () => {
-  const state = loadState();
   const custom = loveInputEl?.value.trim();
-  const message = custom || "Tới giờ ăn rồi đó, chụp check-in cho người kia xem nha ♡";
-  if (pairSync) {
-    try {
-      await pairSync.sendMessage(state.settings.author, message, `Nhắc bữa ${currentMeal}`);
-    } catch {}
-  }
+  const message = custom || "Tới giờ ăn rồi đó, chụp check-in cho anh xem nha ♡";
   const ok = await postWebhook({
     title: "Lời nhắc ăn cơm!",
-    description: `${state.settings.couple} · Bữa ${currentMeal}\n${message}`,
+    description: `${loadState().settings.couple} · Bữa ${currentMeal}\n${message}`,
     meal: `Nhắc bữa ${currentMeal}`,
     note: message,
     timeLabel: formatHM(),
     footerText: "Tin nhắn yêu thương · EAT WITH LOVE",
     color: 0xb88c5a
   });
-  state.lastLoveNote = message;
-  saveState(state);
-  renderLoveCard(message);
-  hopPet();
-  msgBox.textContent = pairSync || ok ? "Đã gửi lời nhắc ăn cơm." : "Đã lưu cục bộ.";
-});
-
-chatForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const text = chatInput.value.trim();
-  if (!text) return;
-  if (!pairSync) {
-    msgBox.textContent = "Chưa cấu hình Supabase trong ⚙.";
-    return;
+  if (ok) {
+    const state = loadState();
+    state.lastLoveNote = message;
+    saveState(state);
+    renderLoveCard(message);
+    hopPet();
+    msgBox.textContent = "Đã gửi lời nhắc ăn cơm lên Discord.";
   }
-  chatInput.value = "";
-  try {
-    await pairSync.sendMessage(loadState().settings.author, text, `Bữa ${currentMeal}`);
-  } catch {
-    msgBox.textContent = "Gửi tin nhắn lỗi — kiểm tra mạng hoặc Supabase.";
-  }
-});
-
-document.getElementById("chatSyncBtn").addEventListener("click", () => {
-  pairSync?.loadInitial();
 });
 
 document.querySelectorAll(".nav-btn").forEach((btn) => {
@@ -704,10 +551,8 @@ document.querySelectorAll(".nav-btn").forEach((btn) => {
     document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b === btn));
     viewHome.classList.toggle("active", target === "viewHome");
     viewCalendar.classList.toggle("active", target === "viewCalendar");
-    viewChat.classList.toggle("active", target === "viewChat");
     fabCam.classList.toggle("show", target === "viewCalendar");
     if (target === "viewCalendar") renderCalendar();
-    else if (target === "viewChat") renderChat();
     else renderHome();
   });
 });
@@ -723,9 +568,6 @@ document.getElementById("toggleSetupBtn").addEventListener("click", () => {
   authorSelect.value = s.author || "partner";
   startDateInput.value = s.startDate;
   webhookInput.value = s.webhook === DEFAULT_WEBHOOK ? "" : s.webhook;
-  supabaseUrlInput.value = s.supabaseUrl || "";
-  supabaseKeyInput.value = s.supabaseKey || "";
-  roomCodeInput.value = s.roomCode || "";
   ensureSetupTestButton();
   setupCard.classList.toggle("show");
 });
@@ -736,15 +578,11 @@ document.getElementById("saveSetupBtn").addEventListener("click", () => {
     couple: coupleInput.value.trim() || "Quốc & Em",
     author: authorSelect.value || "partner",
     startDate: startDateInput.value || todayKey(),
-    webhook: webhookInput.value.trim() || DEFAULT_WEBHOOK,
-    supabaseUrl: supabaseUrlInput.value.trim(),
-    supabaseKey: supabaseKeyInput.value.trim(),
-    roomCode: roomCodeInput.value.trim()
+    webhook: webhookInput.value.trim() || DEFAULT_WEBHOOK
   };
   saveState(state);
   setupCard.classList.remove("show");
   msgBox.textContent = "Đã lưu cài đặt.";
-  initPairSync();
   renderHome();
   renderLoveCard();
 });
@@ -772,11 +610,10 @@ importFileInput.addEventListener("change", async () => {
       settings: { ...current.settings, ...(parsed?.settings || {}) }
     };
     saveState(merged);
-    initPairSync();
     renderHome();
     renderLoveCard();
     if (viewCalendar.classList.contains("active")) renderCalendar();
-    msgBox.textContent = "Đã nhập & gộp nhật ký.";
+    msgBox.textContent = "Đã nhập & gộp nhật ký của cả hai.";
   } catch {
     msgBox.textContent = "File JSON không hợp lệ.";
   }
@@ -838,7 +675,7 @@ cameraInput.addEventListener("change", async () => {
   cameraInput.value = "";
   if (!file) return;
 
-  msgBox.textContent = "Đang nén ảnh và đồng bộ...";
+  msgBox.textContent = "Đang nén ảnh và gửi Discord...";
   const blob = await compressImage(file);
   const thumb = await blobToDataUrl(blob);
 
@@ -850,13 +687,6 @@ cameraInput.addEventListener("change", async () => {
   const author = state.settings.author || "partner";
   const loveNote = loveInputEl?.value.trim() || "";
 
-  let uploadedUrl = null;
-  if (pairSync) {
-    try {
-      uploadedUrl = await pairSync.uploadMealPhoto(blob, `${key}-${meal}-${captureMode}-${Date.now()}.jpg`);
-    } catch {}
-  }
-
   if (captureMode === "checkout" && state.days[key][meal]?.checkinAt) {
     const entry = state.days[key][meal];
     const minutes = Math.max(1, Math.round((now.getTime() - entry.checkinAt) / 60000));
@@ -864,7 +694,6 @@ cameraInput.addEventListener("change", async () => {
     entry.checkoutTime = formatHM(now);
     entry.minutes = minutes;
     entry.checkoutThumb = thumb;
-    if (uploadedUrl) entry.checkoutUrl = uploadedUrl;
 
     const doneCount = MEALS.filter((m) => state.days[key][m]?.checkoutAt).length;
     const praise = doneCount === MEALS.length
@@ -879,17 +708,7 @@ cameraInput.addEventListener("change", async () => {
     renderHome();
     renderLoveCard();
 
-    if (pairSync) {
-      try {
-        const remotePayload = { ...entry };
-        if (remotePayload.checkinUrl) delete remotePayload.checkinThumb;
-        if (remotePayload.checkoutUrl) delete remotePayload.checkoutThumb;
-        await pairSync.upsertMeal(key, meal, entry.author || author, remotePayload);
-        if (loveNote) await pairSync.sendMessage(author, loveNote, `Check-out ${meal}`);
-      } catch {}
-    }
-
-    await postWebhook({
+    const ok = await postWebhook({
       title: "Đã hoàn thành bữa ăn!",
       description: `Hôm nay · Bữa ${meal}\nĂn hết **${minutes} phút** ♡${praise ? `\n✨ ${praise}` : ""}`,
       meal: entry.note ? `${meal} · ${entry.note}` : meal,
@@ -900,27 +719,26 @@ cameraInput.addEventListener("change", async () => {
       blob,
       filename: `checkout-${Date.now()}.jpg`
     });
-    if (loveInputEl) loveInputEl.value = "";
-    msgBox.textContent = `Đã lưu check-out bữa ${meal} (${minutes} phút).`;
+    if (ok) {
+      if (loveInputEl) loveInputEl.value = "";
+      msgBox.textContent = `Đã gửi ảnh check-out bữa ${meal} (${minutes} phút).`;
+    }
     return;
   }
 
   const note = noteInput.value.trim();
   const checkinTime = formatHM(now);
-  const newEntry = {
+  state.days[key][meal] = {
     author,
     checkinAt: now.getTime(),
     checkinTime,
     checkinThumb: thumb,
-    checkinUrl: uploadedUrl,
     checkoutAt: null,
     checkoutTime: null,
     checkoutThumb: null,
-    checkoutUrl: null,
     minutes: null,
     note
   };
-  state.days[key][meal] = newEntry;
   if (loveNote) state.lastLoveNote = loveNote;
   saveState(state);
 
@@ -929,16 +747,7 @@ cameraInput.addEventListener("change", async () => {
   renderHome();
   renderLoveCard();
 
-  if (pairSync) {
-    try {
-      const remotePayload = { ...newEntry };
-      if (remotePayload.checkinUrl) delete remotePayload.checkinThumb;
-      await pairSync.upsertMeal(key, meal, author, remotePayload);
-      if (loveNote) await pairSync.sendMessage(author, loveNote, `Check-in ${meal}`);
-    } catch {}
-  }
-
-  await postWebhook({
+  const ok = await postWebhook({
     title: "Thông báo bữa ăn mới!",
     description: `Hôm nay · Bữa ${meal}\n${author === "me" ? "Anh" : "Em"} vừa check-in bữa ${meal} ♡${loveNote ? `\n💌 ${loveNote}` : ""}`,
     meal: note || `Bữa ${meal}`,
@@ -949,8 +758,10 @@ cameraInput.addEventListener("change", async () => {
     blob,
     filename: `checkin-${Date.now()}.jpg`
   });
-  if (loveInputEl) loveInputEl.value = "";
-  msgBox.textContent = `Đã check-in bữa ${meal}. Xong bấm nút xanh để chụp lại!`;
+  if (ok) {
+    if (loveInputEl) loveInputEl.value = "";
+    msgBox.textContent = `Đã gửi check-in bữa ${meal}. Xong bấm nút xanh để chụp lại!`;
+  }
 });
 
 retryBtn.addEventListener("click", async () => {
@@ -962,4 +773,3 @@ retryBtn.addEventListener("click", async () => {
 renderLovePresets();
 renderLoveCard();
 renderHome();
-initPairSync();
