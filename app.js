@@ -1,5 +1,5 @@
 const DEFAULT_WEBHOOK = "https://discord.com/api/webhooks/1587751509381091423/XbbqrWfOL4CJsla76VT57LxCd68QRCZJCuVGYQhXuWcUzppchlogTydH7GtUFyfts1FH";
-const STORAGE_KEY = "summeal_pet_love_v1";
+const STORAGE_KEY = "summeal_pet_love_v2";
 const MEALS = ["Sáng", "Trưa", "Tối"];
 
 const LOVE_PRESETS = [
@@ -25,6 +25,9 @@ const LOVE_CARDS = [
 let currentMeal = "Sáng";
 let captureMode = "checkin"; // "checkin" | "checkout"
 let selectedDateKey = todayKey();
+let calYear = new Date().getFullYear();
+let calMonth = new Date().getMonth();
+let historyFilter = "all"; // "all" | "me" | "partner"
 let lastFailedJob = null;
 let loveCardIndex = 0;
 
@@ -33,6 +36,7 @@ const viewCalendar = document.getElementById("viewCalendar");
 const fabCam = document.getElementById("fabCam");
 const setupCard = document.getElementById("setupCard");
 const coupleInput = document.getElementById("coupleInput");
+const authorSelect = document.getElementById("authorSelect");
 const startDateInput = document.getElementById("startDateInput");
 const webhookInput = document.getElementById("webhookInput");
 const coupleLabel = document.getElementById("coupleLabel");
@@ -51,6 +55,7 @@ const afterImg = document.getElementById("afterImg");
 const beforeCap = document.getElementById("beforeCap");
 const afterCap = document.getElementById("afterCap");
 const cameraInput = document.getElementById("cameraInput");
+const importFileInput = document.getElementById("importFileInput");
 const noteInput = document.getElementById("noteInput");
 const lovePresetsEl = document.getElementById("lovePresets");
 const loveInputEl = document.getElementById("loveInput");
@@ -84,6 +89,7 @@ function loadState() {
       lastLoveNote: raw?.lastLoveNote || "",
       settings: {
         couple: raw?.settings?.couple || "Quốc & Em",
+        author: raw?.settings?.author || "partner",
         startDate: raw?.settings?.startDate || todayKey(),
         webhook: raw?.settings?.webhook || DEFAULT_WEBHOOK
       }
@@ -92,7 +98,7 @@ function loadState() {
     return {
       days: {},
       lastLoveNote: "",
-      settings: { couple: "Quốc & Em", startDate: todayKey(), webhook: DEFAULT_WEBHOOK }
+      settings: { couple: "Quốc & Em", author: "partner", startDate: todayKey(), webhook: DEFAULT_WEBHOOK }
     };
   }
 }
@@ -167,11 +173,12 @@ function renderLoveCard(customText = null, from = null) {
   if (!quoteEl) return;
 
   const state = loadState();
-  const sender = from || state.settings.couple.split("&")[0].trim().toUpperCase() || "ANH";
+  const parts = state.settings.couple.split("&").map((s) => s.trim());
+  const sender = from || (state.settings.author === "me" ? parts[0] : parts[1]) || parts[0] || "ANH";
   const text = customText || state.lastLoveNote || LOVE_CARDS[loveCardIndex % LOVE_CARDS.length];
 
   quoteEl.textContent = text;
-  if (fromEl) fromEl.textContent = `FROM ${sender}`;
+  if (fromEl) fromEl.textContent = `FROM ${sender.toUpperCase()}`;
   if (timeEl) timeEl.textContent = formatHM();
 }
 
@@ -305,56 +312,139 @@ function renderHome() {
   }
 }
 
-function stickerForDay(dayData) {
-  if (!dayData) return "";
-  const done = MEALS.filter((m) => dayData[m]?.checkoutAt).length;
-  if (done === 3) return "🍱";
-  if (done === 2) return "🍙";
-  if (done === 1) return "🥣";
-  return MEALS.some((m) => dayData[m]?.checkinAt) ? "⏳" : "";
+function getMealEntriesForDay(dayData, who = "all") {
+  if (!dayData) return [];
+  return MEALS
+    .map((meal) => ({ meal, entry: dayData[meal] }))
+    .filter(({ entry }) => {
+      if (!entry?.checkinAt) return false;
+      const author = entry.author || "partner";
+      return who === "all" ? true : author === who;
+    });
+}
+
+function getMissedMealsCount(key, dayData) {
+  if (key >= todayKey()) return 0;
+  const done = MEALS.filter((m) => dayData?.[m]?.checkinAt).length;
+  return Math.max(0, MEALS.length - done);
 }
 
 function renderCalendar() {
   const state = loadState();
   const now = new Date();
-  const y = now.getFullYear();
-  const m = now.getMonth();
   const today = todayKey();
   const doneToday = MEALS.filter((meal) => state.days[today]?.[meal]?.checkoutAt).length;
 
   monthSummaryPill.textContent = `${doneToday}/3 hôm nay`;
   calDayBig.textContent = String(now.getDate());
-  calMonthLabel.textContent = now.toLocaleDateString("en-US", { month: "long" }).toUpperCase();
+  calMonthLabel.textContent = `${now.toLocaleDateString("vi-VN", { month: "long" }).toUpperCase()} · ${calYear}-${String(calMonth + 1).padStart(2, "0")}`;
 
-  const dows = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
-  const firstDow = new Date(y, m, 1).getDay();
-  const daysInMonth = new Date(y, m + 1, 0).getDate();
+  const dows = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+  document.getElementById("calDowRow").innerHTML = dows.map((d) => `<div>${d}</div>`).join("");
 
-  let html = dows.map((d) => `<div class="cal-dow">${d}</div>`).join("");
-  for (let i = 0; i < firstDow; i++) html += `<div class="cal-cell empty"></div>`;
+  const firstDow = new Date(calYear, calMonth, 1).getDay();
+  const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+
+  let monthMealsCount = 0;
+  let missedDaysCount = 0;
+  let cellsHtml = "";
+
+  for (let i = 0; i < firstDow; i++) cellsHtml += `<div class="cal-photo-cell muted"></div>`;
 
   for (let d = 1; d <= daysInMonth; d++) {
-    const key = `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-    const isToday = key === today ? "today" : "";
-    html += `<div class="cal-cell ${isToday}" data-key="${key}"><span class="cal-num">${d}</span><span class="sticker">${stickerForDay(state.days[key])}</span></div>`;
+    const key = `${calYear}-${String(calMonth + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    const dayData = state.days[key] || {};
+    const filtered = getMealEntriesForDay(dayData, historyFilter);
+    monthMealsCount += filtered.length;
+
+    const missedCount = getMissedMealsCount(key, dayData);
+    if (missedCount > 0) missedDaysCount++;
+
+    const latest = [...filtered].reverse().find((x) => x.entry.checkoutThumb || x.entry.checkinThumb)?.entry;
+    const imgSrc = latest?.checkoutThumb || latest?.checkinThumb || "";
+    const isSelected = key === selectedDateKey ? "selected" : "";
+    const isMissed = missedCount > 0 ? "missed" : "";
+
+    cellsHtml += `
+      <div class="cal-photo-cell ${isSelected} ${isMissed}" data-key="${key}">
+        ${
+          imgSrc
+            ? `<img class="cal-avatar-ring" src="${imgSrc}" alt="${key}" />`
+            : `<span style="font-weight:700;color:${key === today ? "var(--rose)" : "var(--ink)"};">${d}</span>`
+        }
+        <span style="font-size:9px;color:var(--muted);">${filtered.length > 0 ? `${filtered.length}/3` : key === today ? "Hôm nay" : ""}</span>
+        ${missedCount > 0 ? `<span class="cal-miss-dot">-${missedCount}</span>` : ""}
+      </div>
+    `;
   }
-  calGrid.innerHTML = html;
+
+  document.getElementById("calStats").innerHTML = `
+    <div class="cal-stat-box">Bữa đã ăn<strong>${monthMealsCount}</strong></div>
+    <div class="cal-stat-box">Ngày thiếu bữa<strong>${missedDaysCount}</strong></div>
+    <div class="cal-stat-box">Streak hiện tại<strong>${calcStreak(state.days)}d</strong></div>
+  `;
+
+  calGrid.innerHTML = cellsHtml;
   renderDayDetail(selectedDateKey);
 }
 
 function renderDayDetail(key) {
-  const dayData = loadState().days[key] || {};
-  const rows = MEALS.map((meal) => {
-    const e = dayData[meal];
-    if (!e?.checkinAt) return `<div>• <strong>${meal}</strong>: chưa ghi</div>`;
-    const note = e.note ? ` (${e.note})` : "";
-    const imgs = (e.checkinThumb || e.checkoutThumb)
-      ? `<div class="detail-pair">${e.checkinThumb ? `<img src="${e.checkinThumb}" alt="Trước"/>` : "<div></div>"}${e.checkoutThumb ? `<img src="${e.checkoutThumb}" alt="Sau"/>` : "<div></div>"}</div>`
-      : "";
-    if (!e.checkoutAt) return `<div>• <strong>${meal}</strong>: đang ăn từ ${e.checkinTime}${note}${imgs}</div>`;
-    return `<div>• <strong>${meal}</strong>: ${e.checkinTime}–${e.checkoutTime} · ${e.minutes}p${note}${imgs}</div>`;
-  });
-  dayDetail.innerHTML = `<div style="font-weight:700;margin-bottom:6px;">Ngày ${key}</div>${rows.join("")}`;
+  const state = loadState();
+  const dayData = state.days[key] || {};
+  const parts = state.settings.couple.split("&").map((s) => s.trim());
+  const meName = parts[0] || "Anh";
+  const partnerName = parts[1] || "Em";
+
+  const items = getMealEntriesForDay(dayData, historyFilter);
+  const missedCount = getMissedMealsCount(key, dayData);
+
+  const headerHtml = `
+    <div style="font-weight:800;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;">
+      <span>${key}</span>
+      ${missedCount > 0 ? `<span style="font-size:11px;color:var(--rose);">Bỏ ${missedCount} bữa</span>` : ""}
+    </div>
+  `;
+
+  if (!items.length) {
+    dayDetail.innerHTML = `${headerHtml}<div class="timeline-item" style="color:var(--muted);">Chưa có nhật ký ăn uống cho bộ lọc này.</div>`;
+    return;
+  }
+
+  const cardsHtml = items
+    .map(({ meal, entry }) => {
+      const isMe = (entry.author || "partner") === "me";
+      const whoLabel = isMe ? meName : partnerName;
+      const imgs = [entry.checkinThumb, entry.checkoutThumb].filter(Boolean);
+      const timeRange = entry.checkoutTime
+        ? `${entry.checkinTime}–${entry.checkoutTime} (${entry.minutes}p)`
+        : `${entry.checkinTime} · Đang ăn`;
+
+      return `
+        <div class="timeline-item">
+          <div class="timeline-head">
+            <div class="timeline-who">
+              <div class="timeline-ava">${isMe ? "🧑🏻" : "👧🏻"}</div>
+              <div>
+                <div style="font-weight:800;font-size:13px;">${whoLabel} · Bữa ${meal}</div>
+                <div style="font-size:11px;color:var(--muted);">${key} · ${timeRange}</div>
+              </div>
+            </div>
+            <span style="font-size:11px;font-weight:700;color:${entry.checkoutAt ? "var(--ok)" : "var(--accent)"};">
+              ${entry.checkoutAt ? "Đã xong" : "Pending"}
+            </span>
+          </div>
+          ${entry.note ? `<div style="font-size:12px;margin-bottom:8px;">${entry.note}</div>` : ""}
+          ${
+            imgs.length
+              ? `<div class="timeline-photos">${imgs.map((src, idx) => `<img src="${src}" alt="${idx === 0 ? "Trước" : "Sau"}" />`).join("")}</div>`
+              : ""
+          }
+        </div>
+      `;
+    })
+    .join("");
+
+  dayDetail.innerHTML = headerHtml + cardsHtml;
 }
 
 function ensureSetupTestButton() {
@@ -363,7 +453,7 @@ function ensureSetupTestButton() {
   btn.id = "testWebhookBtn";
   btn.type = "button";
   btn.className = "btn-retry show";
-  btn.style.marginTop = "6px";
+  btn.style.marginTop = "8px";
   btn.textContent = "Test gửi Embed lên Discord";
   btn.addEventListener("click", async () => {
     const ok = await postWebhook({
@@ -466,6 +556,7 @@ fabCam.addEventListener("click", () => {
 document.getElementById("toggleSetupBtn").addEventListener("click", () => {
   const s = loadState().settings;
   coupleInput.value = s.couple;
+  authorSelect.value = s.author || "partner";
   startDateInput.value = s.startDate;
   webhookInput.value = s.webhook === DEFAULT_WEBHOOK ? "" : s.webhook;
   ensureSetupTestButton();
@@ -476,6 +567,7 @@ document.getElementById("saveSetupBtn").addEventListener("click", () => {
   const state = loadState();
   state.settings = {
     couple: coupleInput.value.trim() || "Quốc & Em",
+    author: authorSelect.value || "partner",
     startDate: startDateInput.value || todayKey(),
     webhook: webhookInput.value.trim() || DEFAULT_WEBHOOK
   };
@@ -484,6 +576,38 @@ document.getElementById("saveSetupBtn").addEventListener("click", () => {
   msgBox.textContent = "Đã lưu cài đặt.";
   renderHome();
   renderLoveCard();
+});
+
+document.getElementById("exportBtn")?.addEventListener("click", () => {
+  const blob = new Blob([localStorage.getItem(STORAGE_KEY) || "{}"], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `eat-with-love-${todayKey()}.json`;
+  a.click();
+});
+
+document.getElementById("importBtn")?.addEventListener("click", () => importFileInput.click());
+
+importFileInput.addEventListener("change", async () => {
+  const file = importFileInput.files?.[0];
+  importFileInput.value = "";
+  if (!file) return;
+  try {
+    const parsed = JSON.parse(await file.text());
+    const current = loadState();
+    const merged = {
+      days: { ...current.days, ...(parsed?.days || {}) },
+      lastLoveNote: parsed?.lastLoveNote || current.lastLoveNote,
+      settings: { ...current.settings, ...(parsed?.settings || {}) }
+    };
+    saveState(merged);
+    renderHome();
+    renderLoveCard();
+    if (viewCalendar.classList.contains("active")) renderCalendar();
+    msgBox.textContent = "Đã nhập & gộp nhật ký của cả hai.";
+  } catch {
+    msgBox.textContent = "File JSON không hợp lệ.";
+  }
 });
 
 mealStrip.addEventListener("click", (e) => {
@@ -495,11 +619,37 @@ mealStrip.addEventListener("click", (e) => {
   renderHome();
 });
 
+document.getElementById("prevMonthBtn")?.addEventListener("click", () => {
+  calMonth--;
+  if (calMonth < 0) {
+    calMonth = 11;
+    calYear--;
+  }
+  renderCalendar();
+});
+
+document.getElementById("nextMonthBtn")?.addEventListener("click", () => {
+  calMonth++;
+  if (calMonth > 11) {
+    calMonth = 0;
+    calYear++;
+  }
+  renderCalendar();
+});
+
+document.getElementById("calFilter")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-who]");
+  if (!btn) return;
+  historyFilter = btn.dataset.who;
+  document.querySelectorAll("#calFilter [data-who]").forEach((b) => b.classList.toggle("active", b === btn));
+  renderCalendar();
+});
+
 calGrid.addEventListener("click", (e) => {
-  const cell = e.target.closest(".cal-cell[data-key]");
+  const cell = e.target.closest(".cal-photo-cell[data-key]");
   if (!cell) return;
   selectedDateKey = cell.dataset.key;
-  renderDayDetail(selectedDateKey);
+  renderCalendar();
 });
 
 document.getElementById("resetTodayBtn").addEventListener("click", () => {
@@ -531,6 +681,7 @@ cameraInput.addEventListener("change", async () => {
   state.days[key] = state.days[key] || {};
   const now = new Date();
   const meal = currentMeal;
+  const author = state.settings.author || "partner";
   const loveNote = loveInputEl?.value.trim() || "";
 
   if (captureMode === "checkout" && state.days[key][meal]?.checkinAt) {
@@ -575,6 +726,7 @@ cameraInput.addEventListener("change", async () => {
   const note = noteInput.value.trim();
   const checkinTime = formatHM(now);
   state.days[key][meal] = {
+    author,
     checkinAt: now.getTime(),
     checkinTime,
     checkinThumb: thumb,
@@ -594,7 +746,7 @@ cameraInput.addEventListener("change", async () => {
 
   const ok = await postWebhook({
     title: "Thông báo bữa ăn mới!",
-    description: `Hôm nay · Bữa ${meal}\nEm vừa check-in bữa ${meal} ♡${loveNote ? `\n💌 ${loveNote}` : ""}`,
+    description: `Hôm nay · Bữa ${meal}\n${author === "me" ? "Anh" : "Em"} vừa check-in bữa ${meal} ♡${loveNote ? `\n💌 ${loveNote}` : ""}`,
     meal: note || `Bữa ${meal}`,
     note: [note ? `Ghi chú: ${note}` : "", loveNote ? `Lời nhắn: ${loveNote}` : ""].filter(Boolean).join(" · "),
     timeLabel: checkinTime,
