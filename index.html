@@ -332,22 +332,6 @@
       color: var(--ink);
     }
     .setup-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
-    .setup-divider {
-      border: 0;
-      border-top: 1px dashed var(--line);
-      margin: 10px 0 8px;
-    }
-    .sync-badge {
-      font-size: 11px;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 999px;
-      border: 1px solid var(--line);
-      background: var(--paper-2);
-      color: var(--muted);
-    }
-    .sync-badge.online { background: var(--ok-soft); color: var(--ok); border-color: var(--ok); }
-    .sync-badge.error { background: #fce8e4; color: var(--rose); border-color: var(--rose); }
 
     /* Calendar & History */
     .cal-head { text-align: center; }
@@ -469,84 +453,6 @@
       border: 1px solid var(--line);
     }
 
-    /* Chat View */
-    .chat-shell {
-      background: rgba(255, 255, 255, 0.86);
-      border: 1.5px solid var(--line);
-      border-radius: 22px;
-      padding: 12px;
-      display: flex;
-      flex-direction: column;
-      height: calc(100dvh - 180px);
-      min-height: 380px;
-      font-family: -apple-system, sans-serif;
-    }
-    .chat-list {
-      flex: 1;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      padding-right: 2px;
-      margin-bottom: 10px;
-    }
-    .chat-empty {
-      margin: auto;
-      text-align: center;
-      font-size: 13px;
-      color: var(--muted);
-      line-height: 1.5;
-      padding: 16px;
-    }
-    .chat-bubble {
-      max-width: 82%;
-      padding: 9px 12px;
-      border-radius: 16px;
-      font-size: 13.5px;
-      line-height: 1.4;
-      border: 1.5px solid var(--line);
-      word-break: break-word;
-    }
-    .chat-bubble.mine {
-      align-self: flex-end;
-      background: var(--accent-soft);
-      border-color: var(--accent);
-      border-bottom-right-radius: 4px;
-    }
-    .chat-bubble.theirs {
-      align-self: flex-start;
-      background: #fffdf9;
-      border-bottom-left-radius: 4px;
-    }
-    .chat-meta {
-      font-size: 10px;
-      color: var(--muted);
-      margin-top: 3px;
-      display: flex;
-      gap: 6px;
-      justify-content: flex-end;
-    }
-    .chat-bubble.theirs .chat-meta { justify-content: flex-start; }
-    .chat-form {
-      display: grid;
-      grid-template-columns: 1fr auto;
-      gap: 6px;
-      align-items: center;
-    }
-    .chat-form input {
-      margin: 0;
-    }
-    .chat-send-btn {
-      border: 2px solid #5c4d3c;
-      border-radius: 14px;
-      background: var(--accent-soft);
-      color: var(--ink);
-      font-weight: 800;
-      font-size: 13px;
-      padding: 10px 14px;
-      cursor: pointer;
-    }
-
     .fab-cam {
       position: fixed;
       right: max(18px, calc(50% - 200px));
@@ -579,8 +485,8 @@
       max-width: 440px;
       margin: 0 auto;
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
     }
     .nav-btn {
       border: 0;
@@ -621,19 +527,6 @@
         <input id="startDateInput" type="date" />
         <label for="webhookInput">Discord Webhook URL</label>
         <input id="webhookInput" type="url" placeholder="https://discord.com/api/webhooks/..." />
-
-        <hr class="setup-divider" />
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-          <strong style="font-size:12px;">Đồng bộ &amp; Chat 2 chiều (Supabase)</strong>
-          <span class="sync-badge" id="syncStatusBadge">Chưa bật</span>
-        </div>
-        <label for="supabaseUrlInput">Supabase Project URL</label>
-        <input id="supabaseUrlInput" type="url" placeholder="https://xxxx.supabase.co" />
-        <label for="supabaseKeyInput">Supabase Anon Key</label>
-        <input id="supabaseKeyInput" type="text" placeholder="eyJhbGciOi..." />
-        <label for="roomCodeInput">Mã phòng đôi (2 máy nhập giống nhau)</label>
-        <input id="roomCodeInput" type="text" placeholder="VD: eat-love-quoc-em" />
-
         <button class="btn-doodle" id="saveSetupBtn" type="button">Lưu cài đặt</button>
         <div class="setup-row">
           <button class="btn-retry show" id="exportBtn" style="margin:0;" type="button">Xuất JSON</button>
@@ -642,7 +535,7 @@
       </div>
 
       <div class="couple-meta">
-        <div class="couple-names" id="coupleLabel">♥ Quốc & Em</div>
+        <div class="couple-names" id="coupleLabel">♥ Quốc &amp; Em</div>
         <div class="love-days" id="loveDaysText">1 ngày bên nhau</div>
       </div>
 
@@ -702,7 +595,7 @@
             </div>
             <div class="love-card-foot">
               <span class="love-card-time" id="loveTimeLabel">Vừa xong</span>
-              <button class="love-reply-btn" id="loveReplyBtn" title="Gửi lời nhắn" type="button">↩</button>
+              <button class="love-reply-btn" id="loveReplyBtn" title="Gửi lời nhắn qua Discord" type="button">↩</button>
             </div>
           </div>
 
@@ -748,24 +641,6 @@
       <div class="cal-photo-grid" id="calGrid"></div>
       <div class="timeline-card" id="dayDetail">Bấm vào một ngày để xem nhật ký của cả hai.</div>
     </section>
-
-    <section class="view" id="viewChat">
-      <div class="topbar">
-        <div class="pill" id="chatRoomPill">Phòng đôi</div>
-        <div class="brand">Tin nhắn</div>
-        <button class="icon-btn" id="chatSyncBtn" title="Làm mới tin nhắn" type="button">↻</button>
-      </div>
-
-      <div class="chat-shell">
-        <div class="chat-list" id="chatList">
-          <div class="chat-empty">Mở ⚙ trên Trang chủ để nhập Supabase URL, Anon Key và Mã phòng đôi để bật chat realtime.</div>
-        </div>
-        <form class="chat-form" id="chatForm">
-          <input class="note-input" id="chatInput" type="text" placeholder="Nhắn gì đó cho người kia..." maxlength="300" autocomplete="off" />
-          <button class="chat-send-btn" type="submit">Gửi</button>
-        </form>
-      </div>
-    </section>
   </div>
 
   <button class="fab-cam" id="fabCam" title="Check-in nhanh" type="button">📷</button>
@@ -780,13 +655,9 @@
         <span>🗓</span>
         <span>Lịch sử</span>
       </button>
-      <button class="nav-btn" data-view="viewChat" type="button">
-        <span>💬</span>
-        <span>Tin nhắn</span>
-      </button>
     </div>
   </nav>
 
-  <script type="module" src="app.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
