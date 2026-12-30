@@ -3,232 +3,424 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#f7f3ed" />
+  <meta name="theme-color" content="#fbf9f5" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="Ăn Cơm" />
+  <meta name="apple-mobile-web-app-title" content="SumMeal" />
   <link rel="manifest" href="manifest.json" />
-  <title>Nhật Ký Ăn Cơm</title>
+  <title>SumMeal · Nhật Ký Ăn Cơm</title>
   <style>
     :root {
-      --bg: #f7f3ed;
-      --card: #ffffff;
-      --ink: #1f1d1a;
-      --muted: #6f6a62;
-      --line: #e7e0d6;
-      --accent: #d95d39;
-      --accent-soft: #fff0ea;
-      --ok: #1f7a52;
-      --ok-soft: #e7f6ee;
-      --warn: #9a5b13;
-      --warn-soft: #fff4e2;
+      --paper: #fbf9f5;
+      --paper-2: #f4efe6;
+      --ink: #3d362f;
+      --muted: #8b8176;
+      --line: #dcd3c6;
+      --line-soft: #ebe4d8;
+      --accent: #b88c5a;
+      --accent-soft: #f5ece0;
+      --ok: #5a7d65;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
+      font-family: "Georgia", "Times New Roman", -apple-system, BlinkMacSystemFont, sans-serif;
+      background:
+        radial-gradient(rgba(139, 129, 118, 0.12) 1px, transparent 0),
+        var(--paper);
+      background-size: 18px 18px;
       color: var(--ink);
-      padding: calc(16px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));
+      padding: calc(12px + env(safe-area-inset-top)) 14px calc(86px + env(safe-area-inset-bottom));
     }
-    .wrap { max-width: 480px; margin: 0 auto; }
-    .top {
+    .app { max-width: 440px; margin: 0 auto; }
+
+    /* Top bar */
+    .topbar {
       display: flex;
+      align-items: center;
       justify-content: space-between;
-      align-items: flex-start;
-      gap: 12px;
-      margin-bottom: 14px;
+      padding: 6px 2px 12px;
     }
-    h1 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
-    .sub { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
-    .streak {
-      background: var(--card);
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+      background: var(--paper-2);
       border: 1px solid var(--line);
       border-radius: 999px;
-      padding: 6px 12px;
-      font-size: 13px;
-      font-weight: 600;
-      white-space: nowrap;
+      padding: 5px 10px;
     }
-    .card {
-      background: var(--card);
+    .brand {
+      font-style: italic;
+      font-size: 22px;
+      letter-spacing: 0.01em;
+      color: var(--ink);
+    }
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
       border: 1px solid var(--line);
-      border-radius: 20px;
-      padding: 16px;
-      box-shadow: 0 8px 24px rgba(31, 29, 26, 0.05);
-      margin-bottom: 14px;
+      background: var(--paper);
+      color: var(--ink);
+      font-size: 15px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
     }
-    .meals {
+
+    /* Views */
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* Home view (Sumone style) */
+    .couple-meta {
+      text-align: right;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      margin-bottom: 10px;
+    }
+    .couple-names { font-size: 12px; color: var(--muted); }
+    .streak-line { font-size: 18px; font-weight: 700; margin-top: 2px; }
+
+    .meal-strip {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 8px;
       margin-bottom: 14px;
     }
-    .meal-btn {
-      border: 1px solid var(--line);
-      background: var(--bg);
-      color: var(--ink);
-      border-radius: 14px;
-      padding: 10px 8px;
-      font-size: 14px;
+    .meal-chip {
+      border: 1.5px dashed var(--line);
+      background: rgba(255,255,255,0.75);
+      border-radius: 16px;
+      padding: 8px 6px;
+      text-align: center;
+      font-family: -apple-system, sans-serif;
+      font-size: 13px;
       font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .meal-chip.active {
+      border-style: solid;
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--ink);
+    }
+    .meal-chip.eating::after { content: " · ⏳"; font-size: 11px; }
+    .meal-chip.done::after { content: " · ✓"; color: var(--ok); font-size: 12px; }
+
+    .stage {
+      background: rgba(255, 255, 255, 0.72);
+      border: 1.5px solid var(--line-soft);
+      border-radius: 26px;
+      padding: 22px 16px 18px;
+      text-align: center;
+      position: relative;
+      margin-bottom: 12px;
+    }
+    .q-mark {
+      font-size: 28px;
+      color: var(--accent);
+      line-height: 1;
+      margin-bottom: 6px;
+    }
+    .doodle-wrap {
+      width: 116px;
+      height: 116px;
+      margin: 0 auto 10px;
+      border-radius: 50%;
+      border: 2px solid #8a7358;
+      background: #fffdf9;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 6px 0 var(--paper-2);
+    }
+    .doodle-face {
+      font-family: -apple-system, sans-serif;
+      font-size: 26px;
+      letter-spacing: 6px;
+      color: #5c4d3c;
+      transform: translateX(3px);
+    }
+    .prompt-quote {
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--ink);
+      margin: 0 auto 12px;
+      max-width: 300px;
+    }
+    .status-note {
+      font-family: -apple-system, sans-serif;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+    .preview {
+      display: none;
+      width: 100%;
+      max-height: 210px;
+      object-fit: cover;
+      border-radius: 16px;
+      border: 1.5px solid var(--line);
+      margin-bottom: 12px;
+    }
+    .preview.show { display: block; }
+
+    .note-input {
+      width: 100%;
+      border: 1.5px solid var(--line);
+      background: #fffdf9;
+      border-radius: 14px;
+      padding: 10px 12px;
+      font-family: -apple-system, sans-serif;
+      font-size: 14px;
+      color: var(--ink);
+      margin-bottom: 10px;
+      outline: none;
+    }
+    .note-input:focus { border-color: var(--accent); }
+
+    .btn-doodle {
+      width: 100%;
+      border: 2px solid #5c4d3c;
+      border-radius: 16px;
+      padding: 13px 14px;
+      background: var(--accent-soft);
+      color: var(--ink);
+      font-family: -apple-system, sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #5c4d3c;
+    }
+    .btn-doodle.checkout {
+      background: #e7f2ea;
+      border-color: var(--ok);
+      box-shadow: 0 3px 0 var(--ok);
+    }
+    .btn-doodle:active { transform: translateY(2px); box-shadow: 0 1px 0 #5c4d3c; }
+    .btn-retry {
+      display: none;
+      width: 100%;
+      margin-top: 8px;
+      border: 1.5px solid var(--line);
+      border-radius: 14px;
+      padding: 10px;
+      background: var(--paper);
+      font-family: -apple-system, sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-retry.show { display: block; }
+    .msg {
+      margin-top: 10px;
+      font-family: -apple-system, sans-serif;
+      font-size: 12px;
+      color: var(--muted);
+      min-height: 16px;
+    }
+
+    /* Calendar view (Sumlog style) */
+    .cal-head {
+      text-align: center;
+      margin-bottom: 12px;
+    }
+    .cal-day-big { font-size: 32px; line-height: 1.05; }
+    .cal-month {
+      font-family: -apple-system, sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      border-top: 1.5px solid var(--line);
+      border-left: 1.5px solid var(--line);
+      background: rgba(255,255,255,0.75);
+    }
+    .cal-dow {
+      font-family: -apple-system, sans-serif;
+      font-size: 10px;
+      font-weight: 700;
+      text-align: center;
+      padding: 6px 2px;
+      color: var(--accent);
+      border-right: 1.5px solid var(--line);
+      border-bottom: 1.5px solid var(--line);
+      background: var(--paper-2);
+    }
+    .cal-cell {
+      min-height: 62px;
+      padding: 4px;
+      border-right: 1.5px solid var(--line);
+      border-bottom: 1.5px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: pointer;
+      position: relative;
+    }
+    .cal-cell.empty { background: var(--paper); cursor: default; }
+    .cal-num {
+      font-family: -apple-system, sans-serif;
+      font-size: 10px;
+      color: var(--muted);
+      align-self: flex-end;
+    }
+    .cal-cell.today .cal-num {
+      color: #fff;
+      background: #c96a5b;
+      border-radius: 999px;
+      width: 18px;
+      height: 18px;
+      display: grid;
+      place-items: center;
+    }
+    .sticker {
+      font-size: 18px;
+      line-height: 1.1;
+      text-align: center;
+      user-select: none;
+    }
+    .day-detail {
+      margin-top: 12px;
+      background: rgba(255,255,255,0.8);
+      border: 1.5px solid var(--line);
+      border-radius: 16px;
+      padding: 12px 14px;
+      font-family: -apple-system, sans-serif;
+      font-size: 13px;
+    }
+
+    /* Bottom dock */
+    .dock {
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      background: rgba(251, 249, 245, 0.95);
+      backdrop-filter: blur(8px);
+      border-top: 1.5px solid var(--line);
+      padding: 8px 16px calc(10px + env(safe-area-inset-bottom));
+    }
+    .dock-inner {
+      max-width: 440px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .nav-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-family: -apple-system, sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px;
+      border-radius: 12px;
       cursor: pointer;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 4px;
+      gap: 2px;
     }
-    .meal-btn.active {
-      border-color: var(--accent);
-      background: var(--accent-soft);
-      color: var(--accent);
-    }
-    .dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: #cfc7bc;
-    }
-    .meal-btn.eating .dot { background: var(--warn); }
-    .meal-btn.done .dot { background: var(--ok); }
-    .status-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      background: var(--bg);
-      border-radius: 12px;
-      padding: 10px 12px;
-      font-size: 13px;
-      margin-bottom: 12px;
-    }
-    .badge {
-      padding: 3px 9px;
+    .nav-btn.active { color: var(--ink); background: var(--paper-2); }
+    .fab-cam {
+      position: fixed;
+      right: max(18px, calc(50% - 200px));
+      bottom: calc(68px + env(safe-area-inset-bottom));
+      width: 50px;
+      height: 50px;
       border-radius: 999px;
-      font-weight: 600;
-      font-size: 12px;
-      background: #ece6dd;
-      color: var(--muted);
-      white-space: nowrap;
-    }
-    .badge.eating { background: var(--warn-soft); color: var(--warn); }
-    .badge.done { background: var(--ok-soft); color: var(--ok); }
-    .note {
-      width: 100%;
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      padding: 10px 12px;
-      font-size: 14px;
-      margin-bottom: 12px;
-      outline: none;
-    }
-    .note:focus { border-color: var(--accent); }
-    .preview {
-      display: none;
-      width: 100%;
-      max-height: 240px;
-      object-fit: cover;
-      border-radius: 14px;
-      margin-bottom: 12px;
-      border: 1px solid var(--line);
-    }
-    .preview.show { display: block; }
-    .actions { display: grid; gap: 8px; }
-    .btn {
-      width: 100%;
-      border: 0;
-      border-radius: 14px;
-      padding: 13px 14px;
-      font-size: 15px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .btn-primary { background: var(--accent); color: #fff; }
-    .btn-checkout { background: var(--ok); color: #fff; }
-    .btn-secondary {
-      background: var(--bg);
+      border: 2px solid #5c4d3c;
+      background: #d8c3a5;
       color: var(--ink);
-      border: 1px solid var(--line);
-      display: none;
-    }
-    .btn-secondary.show { display: block; }
-    .msg {
-      margin-top: 10px;
-      font-size: 13px;
-      color: var(--muted);
-      min-height: 18px;
-    }
-    .history-title {
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--muted);
-      margin: 0 0 10px;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-    .log-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      padding: 9px 0;
-      border-top: 1px solid var(--line);
-      font-size: 13px;
-    }
-    .log-item:first-child { border-top: 0; padding-top: 0; }
-    .reset-link {
-      background: none;
-      border: 0;
-      color: var(--muted);
-      font-size: 12px;
-      text-decoration: underline;
+      font-size: 22px;
       cursor: pointer;
-      padding: 0;
+      box-shadow: 0 4px 0 #5c4d3c;
+      display: none;
+      place-items: center;
     }
+    .fab-cam.show { display: grid; }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <div class="top">
-      <div>
-        <h1>Nhật Ký Ăn Cơm</h1>
-        <p class="sub" id="todayLabel"></p>
-      </div>
-      <div class="streak" id="streakBadge">0 ngày đủ bữa</div>
-    </div>
-
-    <div class="card">
-      <div class="meals" id="mealTabs">
-        <button class="meal-btn active" data-meal="Sáng" type="button"><span class="dot"></span>Sáng</button>
-        <button class="meal-btn" data-meal="Trưa" type="button"><span class="dot"></span>Trưa</button>
-        <button class="meal-btn" data-meal="Tối" type="button"><span class="dot"></span>Tối</button>
+  <div class="app">
+    <!-- TAB 1: SUMONE HOME -->
+    <section class="view active" id="viewHome">
+      <div class="topbar">
+        <div class="pill" id="coinPill">✦ 0 bữa</div>
+        <div class="brand">SumMeal</div>
+        <button class="icon-btn" id="resetBtn" title="Reset hôm nay" type="button">↺</button>
       </div>
 
-      <div class="status-row">
-        <span id="statusText">Chưa check-in</span>
-        <span class="badge" id="statusBadge">Pending</span>
+      <div class="couple-meta">
+        <div class="couple-names">♥ Nhật ký ăn uống</div>
+        <div class="streak-line" id="streakText">0 ngày đủ bữa</div>
       </div>
 
-      <input class="note" id="noteInput" type="text" placeholder="Ghi chú nhanh (VD: cơm gà, ít cay...)" maxlength="120" />
-
-      <img class="preview" id="previewImg" alt="Ảnh bữa ăn" />
-      <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden />
-
-      <div class="actions">
-        <button class="btn btn-primary" id="primaryBtn" type="button">Chụp Check-in Camera Sau</button>
-        <button class="btn btn-secondary" id="retryBtn" type="button">Gửi lại lên Discord</button>
+      <div class="meal-strip" id="mealStrip">
+        <button class="meal-chip active" data-meal="Sáng" type="button">Sáng</button>
+        <button class="meal-chip" data-meal="Trưa" type="button">Trưa</button>
+        <button class="meal-chip" data-meal="Tối" type="button">Tối</button>
       </div>
-      <div class="msg" id="msgBox"></div>
-    </div>
 
-    <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <p class="history-title" style="margin:0;">Lịch sử hôm nay</p>
-        <button class="reset-link" id="resetTodayBtn" type="button">Reset ngày</button>
+      <div class="stage">
+        <div class="q-mark" id="stageMark">?</div>
+        <div class="doodle-wrap">
+          <div class="doodle-face" id="doodleFace">• ‿ •</div>
+        </div>
+        <p class="prompt-quote" id="promptQuote">Hôm nay nhớ ăn đúng giờ, chụp một tấm check-in cho mình yên tâm nha!</p>
+        <div class="status-note" id="statusNote">Bữa Sáng · Chưa check-in</div>
+
+        <img class="preview" id="previewImg" alt="Ảnh bữa ăn" />
+        <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden />
+
+        <input class="note-input" id="noteInput" type="text" placeholder="Ghi chú nhỏ (VD: cơm tấm, canh chua...)" maxlength="120" />
+        <button class="btn-doodle" id="primaryBtn" type="button">Chụp Check-in Camera Sau</button>
+        <button class="btn-retry" id="retryBtn" type="button">Gửi lại lên Discord</button>
+        <div class="msg" id="msgBox"></div>
       </div>
-      <div id="logList"><div class="log-item" style="color:var(--muted);">Chưa có bữa nào được ghi.</div></div>
-    </div>
+    </section>
+
+    <!-- TAB 2: SUMLOG CALENDAR -->
+    <section class="view" id="viewCalendar">
+      <div class="topbar">
+        <div class="pill" id="monthDonePill">0/3 hôm nay</div>
+        <div class="brand">Sumlog</div>
+        <button class="icon-btn" id="jumpTodayBtn" title="Hôm nay" type="button">•</button>
+      </div>
+
+      <div class="cal-head">
+        <div class="cal-day-big" id="calDayBig">30</div>
+        <div class="cal-month" id="calMonthLabel">DECEMBER</div>
+      </div>
+
+      <div class="cal-grid" id="calGrid"></div>
+      <div class="day-detail" id="dayDetail">Chọn một ngày trên lịch để xem chi tiết bữa ăn.</div>
+    </section>
   </div>
+
+  <button class="fab-cam" id="fabCam" title="Check-in nhanh" type="button">📷</button>
+
+  <nav class="dock">
+    <div class="dock-inner">
+      <button class="nav-btn active" data-view="viewHome" type="button">
+        <span>♡</span>
+        <span>Hôm nay</span>
+      </button>
+      <button class="nav-btn" data-view="viewCalendar" type="button">
+        <span>🗓</span>
+        <span>Lịch bữa</span>
+      </button>
+    </div>
+  </nav>
 
   <script src="app.js"></script>
 </body>
