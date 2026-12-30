@@ -236,7 +236,9 @@
     }
     .btn-doodle:active { transform: translateY(2px); box-shadow: 0 1px 0 #5c4d3c; }
     .btn-retry {
+      display: none;
       width: 100%;
+      margin-top: 8px;
       border: 1.5px solid var(--line);
       border-radius: 14px;
       padding: 10px;
@@ -246,6 +248,7 @@
       font-weight: 700;
       cursor: pointer;
     }
+    .btn-retry.show { display: block; }
     .msg {
       margin-top: 8px;
       font-family: -apple-system, sans-serif;
@@ -470,10 +473,12 @@
         </select>
         <label for="startDateInput">Ngày bắt đầu yêu</label>
         <input id="startDateInput" type="date" />
+        <label for="webhookInput">Discord Webhook URL (thông báo check-in/out)</label>
+        <input id="webhookInput" type="url" placeholder="https://discord.com/api/webhooks/..." />
         <button class="btn-doodle" id="saveSetupBtn" type="button">Lưu cài đặt</button>
         <div class="setup-row">
-          <button class="btn-retry" id="exportBtn" style="margin:0;" type="button">Xuất JSON</button>
-          <button class="btn-retry" id="importBtn" style="margin:0;" type="button">Nhập JSON</button>
+          <button class="btn-retry show" id="exportBtn" style="margin:0;" type="button">Xuất JSON</button>
+          <button class="btn-retry show" id="importBtn" style="margin:0;" type="button">Nhập JSON</button>
         </div>
       </div>
 
@@ -528,6 +533,7 @@
         <input class="note-input" id="noteInput" type="text" placeholder="Ghi chú món ăn (VD: cơm gà, ít cay...)" maxlength="120" />
 
         <button class="btn-doodle" id="primaryBtn" type="button">Chụp Check-in Camera Sau</button>
+        <button class="btn-retry" id="retryBtn" type="button">Gửi lại thông báo Discord</button>
         <div class="msg" id="msgBox"></div>
       </div>
     </section>
